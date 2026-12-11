@@ -4,12 +4,12 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..deps import can, get_current_user, get_db, require
 from ..trash import send_to_trash
-from ..models import Event, Scrim, TrainingActivity
+from ..models import Event, Scrim, Slideshow, TrainingActivity
 from ..schemas import EventIn, EventPatch
 from ..serializers import event_out
 
@@ -58,6 +58,17 @@ def calendar(db: Session = Depends(get_db), user=Depends(get_current_user)):
             "date": a.activity_date.isoformat() if a.activity_date else None,
             "time": a.start_time, "end_time": "", "location": "",
             "description": a.description, "link": "",
+        })
+    shows = db.scalars(select(Slideshow).where(
+        Slideshow.scheduled_date.is_not(None),
+        or_(Slideshow.visibility == "team", Slideshow.author_id == user.id),
+    )).all()
+    for sh in shows:
+        items.append({
+            "id": f"slideshow-{sh.id}", "slideshow_id": sh.id,
+            "title": f"Slideshow: {sh.title}", "kind": "slideshow", "source": "slideshow",
+            "date": sh.scheduled_date.isoformat(), "time": sh.scheduled_time, "end_time": "", "location": "",
+            "description": sh.description, "link": "",
         })
     items.sort(key=lambda i: (i["date"] or "9999", i["time"] or "99"))
     return items

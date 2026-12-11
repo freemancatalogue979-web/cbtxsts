@@ -472,6 +472,29 @@ class MapBoard(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
+class Slideshow(Base):
+    """A cinematic slideshow (lesson, briefing, review) with chapters of slides, stored as JSON.
+
+    ``data`` holds ``{"chapters": [{id, title, subtitle, slides: [...]}], "settings": {...}}``; the app
+    treats missing keys as defaults, so older decks keep working when new slide options arrive.
+    """
+
+    __tablename__ = "slideshows"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="")
+    theme: Mapped[str] = mapped_column(String(30), default="cinema")
+    # Local date/time like scrims, so a 7pm lesson stays 7pm for everyone in the team's timezone.
+    scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    scheduled_time: Mapped[str] = mapped_column(String(5), default="")
+    visibility: Mapped[str] = mapped_column(String(10), default="team")  # team | private
+    data: Mapped[str] = mapped_column(Text, default="{}")
+    author_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 STRATEGY_CATEGORIES = [
     "COMPOSITION",
     "MACRO",
