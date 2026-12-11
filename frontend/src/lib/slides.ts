@@ -24,6 +24,8 @@ export interface Slide {
   notes?: string;
   /** MLBB hero name for hero art. */
   hero?: string;
+  /** File name from the slideshow splash collection. */
+  heroSkin?: string;
   side?: "left" | "right";
 }
 
@@ -140,7 +142,7 @@ function cleanSlide(raw: unknown): Slide | null {
     image: safeImage(s.image), fit: s.fit === "contain" ? "contain" : "cover",
     motion: MOTION_IDS.has(s.motion as SlideMotion) ? (s.motion as SlideMotion) : "still",
     transition: TRANSITION_IDS.has(s.transition as SlideTransition) ? (s.transition as SlideTransition) : "fade",
-    duration, notes: str(s.notes, 3000), hero: str(s.hero, 60), side: s.side === "right" ? "right" : "left",
+    duration, notes: str(s.notes, 3000), hero: str(s.hero, 60), heroSkin: str(s.heroSkin, 200), side: s.side === "right" ? "right" : "left",
   };
 }
 

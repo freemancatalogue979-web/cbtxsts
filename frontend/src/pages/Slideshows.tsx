@@ -14,6 +14,7 @@ import {
 } from "../lib/slides";
 import { Empty, ErrorNote, Field, Modal, PageTitle, Spinner } from "../components/ui";
 import { HeroPickerModal } from "../components/HeroPicker";
+import { splashOptions } from "../lib/slideshowSplash";
 import { SlideFrame, SlideView } from "../components/SlideView";
 import { SlideshowPlayer, enterFullscreen } from "../components/SlideshowPlayer";
 
@@ -510,9 +511,17 @@ function SlideForm({ slide, heroes, onChange, defaultDuration }: { slide: Slide;
     </Field>
     <Field label="Hero art (optional)">
       <div className="flex gap-1.5 items-center">
-        <div className="flex-1 min-w-0"><HeroPickerModal heroes={heroes} value={heroId} placeholder="Pick a hero…" onChange={(hid) => onChange({ hero: heroes.find((h) => h.id === Number(hid))?.name ?? "" })} /></div>
-        {slide.hero && <IconBtn label="Remove hero" onClick={() => onChange({ hero: "" })}><X size={14} /></IconBtn>}
+        <div className="flex-1 min-w-0"><HeroPickerModal heroes={heroes} value={heroId} placeholder="Pick a hero…" onChange={(hid) => onChange({ hero: heroes.find((h) => h.id === Number(hid))?.name ?? "", heroSkin: "" })} /></div>
+        {slide.hero && <IconBtn label="Remove hero" onClick={() => onChange({ hero: "", heroSkin: "" })}><X size={14} /></IconBtn>}
       </div>
+      {slide.hero && splashOptions(slide.hero).length > 0 && <div className="mt-2 space-y-1">
+        <label className="block text-[12px] text-mute" htmlFor="slide-hero-splash">Hero splash</label>
+        <select id="slide-hero-splash" className="input" value={slide.heroSkin ?? ""} onChange={(e) => onChange({ heroSkin: e.target.value })}>
+          <option value="">Default splash</option>
+          {splashOptions(slide.hero).map((name) => <option key={name} value={name}>{name.replace(/\.png$/i, "")}</option>)}
+        </select>
+        <p className="text-[11px] text-faint">Splash art from Sparkies01/Splash. Requires internet; local hero art is used if unavailable.{safeImage(slide.image) ? " Remove the picture above to show the hero art." : ""}</p>
+      </div>}
     </Field>
     <div className="grid grid-cols-2 gap-2">
       <Field label="Camera move"><select className="input" value={slide.motion ?? "still"} onChange={(e) => onChange({ motion: e.target.value as Slide["motion"] })}>

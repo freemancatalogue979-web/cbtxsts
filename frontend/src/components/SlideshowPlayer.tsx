@@ -3,6 +3,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { heroArt } from "../lib/mlbb";
+import { slideshowSplash } from "../lib/slideshowSplash";
 import {
   buildTimeline, fmtClock, indexOf, letterboxOn, normalizeDeck, safeImage, scheduleInfo, startOf, themeOf, timelineMs,
   type Slideshow, type SlideTransition, type TimelineEntry,
@@ -121,7 +122,7 @@ export function SlideshowPlayer({ show, start, onExit }: {
     const next = timeline[index + 1];
     if (next?.kind !== "slide") return;
     const s = deck.chapters[next.chapter]?.slides[next.slide];
-    const src = safeImage(s?.image) || (s?.hero ? heroArt(s.hero) : "");
+    const src = safeImage(s?.image) || (s?.hero ? slideshowSplash(s.hero, s.heroSkin) || heroArt(s.hero) : "");
     if (src) { const img = new Image(); img.src = src; }
   }, [index, timeline, deck]);
 

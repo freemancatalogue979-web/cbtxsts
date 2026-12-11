@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { heroArt, heroOfficial } from "../lib/mlbb";
+import { slideshowSplash } from "../lib/slideshowSplash";
 import { bodyLines, safeImage, statLines, type Chapter, type Slide, type ThemeDef } from "../lib/slides";
 import { BrandImg } from "./Logo";
 
@@ -86,7 +87,7 @@ export function SlideView({ scene, theme, ms = 8000, still = false, paused = fal
 
   const s = scene.slide;
   const image = safeImage(s.image);
-  const heroSrcs = s.hero ? [heroArt(s.hero), heroOfficial(s.hero, "smallmap")] : [];
+  const heroSrcs = s.hero ? [slideshowSplash(s.hero, s.heroSkin), heroArt(s.hero), heroOfficial(s.hero, "smallmap")] : [];
   const eyebrow = scene.chapter?.title;
   const motion = `cine-motion--${still ? "still" : s.motion ?? "still"}`;
   const bg = (srcs: string[], extra = "") => srcs.length

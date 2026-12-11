@@ -115,9 +115,26 @@ test("long lessons are not truncated and can scroll on small screens", () => {
 });
 
 test("hero art is available on every slide layout", () => {
-  assert.match(view, /heroArt\(s\.hero\), heroOfficial\(s\.hero, "smallmap"\)/);
+  assert.match(view, /slideshowSplash\(s\.hero, s\.heroSkin\), heroArt\(s\.hero\), heroOfficial\(s\.hero, "smallmap"\)/);
   for (const layout of ["bullets", "quote", "stat"]) {
     const part = view.split(`case "${layout}":`)[1].split(/\n    (?:case |default:)/)[0];
     assert.match(part, /image \? \[image\] : heroSrcs/);
   }
+});
+
+test("splash choices are catalogued, pinned, encoded and saved with slides", async () => {
+  const catalog = JSON.parse(await read("../src/lib/splash-catalog.json"));
+  const code = (await read("../src/lib/slideshowSplash.ts")).replace('import catalog from "./splash-catalog.json";', `const catalog = ${JSON.stringify(catalog)};`);
+  const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+  const splash = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+  assert.ok(splash.splashOptions("Layla").includes("Blue Spectre.png"));
+  assert.ok(splash.splashOptions("Chang'e").length);
+  assert.ok(splash.splashOptions("Popol & Kupa").length);
+  const url = splash.slideshowSplash("Layla", "Blue Spectre.png");
+  assert.match(url, /Sparkies01\/Splash\/[a-f0-9]{40}\/Layla\/Blue%20Spectre\.png$/);
+  assert.equal(splash.slideshowSplash("../../bad"), "");
+  assert.notEqual(splash.slideshowSplash("Layla", "../bad"), url);
+  const deck = S.normalizeDeck({ chapters: [{ slides: [{ hero: "Layla", heroSkin: "Blue Spectre.png" }] }] });
+  assert.equal(deck.chapters[0].slides[0].heroSkin, "Blue Spectre.png");
+  assert.match(page, /splashOptions\(slide.hero\)/);
 });
