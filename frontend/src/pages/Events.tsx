@@ -13,6 +13,7 @@ const KIND_TONE: Record<string, string> = {
   meeting: "text-mute border-edge-2 bg-raised",
   deadline: "text-crim border-crim/40 bg-crim-dim/30",
   other: "text-mute border-edge-2 bg-raised",
+  slideshow: "text-amber border-amber/50 bg-amber/10",
 };
 
 function EventForm({ meta, initial, onSaved, onClose }: {
@@ -111,6 +112,7 @@ export function EventsPage({ me, meta }: { me: User; meta: Meta }) {
       </div>
       <div className="flex flex-col gap-1.5 shrink-0">
         {ev.scrim_id != null && <button className="btn-ghost !py-1 !px-2 !text-[11px]" onClick={() => navigate("scrims", ev.scrim_id!)}>Scrim</button>}
+        {ev.slideshow_id != null && <button className="btn-ghost !py-1 !px-2 !text-[11px]" onClick={() => navigate("slides", ev.slideshow_id!)}>Open</button>}
         {canManage && ev.source === "event" && (
           <>
             <button className="text-[11px] text-faint hover:text-text" onClick={() => setForm(ev)}>Edit</button>

@@ -1,6 +1,6 @@
 import {
   Archive, Bell, BookOpenText, BrainCircuit, CalendarDays, ChartNoAxesCombined, ClipboardList, Crosshair, Dumbbell,
-  Gamepad2, Home, Layers, Map, Radar, RadioTower, Settings2, ShieldBan, Swords, Trash2, Trophy, Users,
+  Gamepad2, Home, Layers, Map, MonitorPlay, Radar, RadioTower, Settings2, ShieldBan, Swords, Trash2, Trophy, Users,
   type LucideIcon,
 } from "lucide-react";
 import type { SectionId } from "./theme";
@@ -51,6 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "bans", label: "Ban Board", short: "Bans", icon: ShieldBan, group: "tactics", blurb: "What leaves the pool, phase by phase", keywords: "bans priority" },
   { id: "maps", label: "Map Lab", short: "Maps", icon: Map, group: "tactics", blurb: "Rotations and objectives on the Land of Dawn", keywords: "map rotation macro board" },
   { id: "strategy", label: "Strategy", short: "Strategy", icon: BookOpenText, group: "tactics", blurb: "Playbook, opponent files and doctrine", keywords: "playbook knowledge" },
+  { id: "slides", label: "Slideshows", short: "Slides", icon: MonitorPlay, group: "tactics", blurb: "Cinematic lessons with chapters, pictures and themes", keywords: "slideshow presentation present lesson teach class deck slides cinema movie" },
   { id: "archive", label: "Archive", short: "Archive", icon: Archive, group: "tactics", blurb: "Clips, notes and files per player", keywords: "videos files youtube" },
 
   { id: "heroes", label: "Hero Database", short: "Heroes", icon: Crosshair, group: "game", blurb: "Roles, builds, counters and skills", keywords: "heroes builds items" },

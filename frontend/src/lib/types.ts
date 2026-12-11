@@ -591,6 +591,7 @@ export interface EventItem {
   description?: string;
   link?: string;
   scrim_id?: number | null;
+  slideshow_id?: number | null;
   source?: string;
   category?: string;
 }
