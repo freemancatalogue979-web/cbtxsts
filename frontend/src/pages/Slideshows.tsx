@@ -3,6 +3,7 @@ import {
   MonitorPlay, Play, Plus, RotateCcw, Settings2, Sparkles, Trash2, Users, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../lib/api";
 import type { Hero, User } from "../lib/types";
 import { navigate } from "../lib/util";
@@ -48,7 +49,7 @@ export function SlideshowsPage({ me, parts }: { me: User; parts: string[] }) {
   const play = useCallback((show: Slideshow, start?: Playing["start"]) => setPlaying({ show, start }), []);
   return <>
     {Number.isFinite(id) && id > 0 ? <Editor key={id} id={id} me={me} onPlay={play} /> : <Library onPlay={play} />}
-    {playing && <SlideshowPlayer show={playing.show} start={playing.start} onExit={() => setPlaying(null)} />}
+    {playing && createPortal(<SlideshowPlayer show={playing.show} start={playing.start} onExit={() => setPlaying(null)} />, document.body)}
   </>;
 }
 

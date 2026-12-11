@@ -99,3 +99,8 @@ test("no shouting: nothing forced to capitals", () => {
   const slideCss = css.slice(css.indexOf("Slideshows: cinematic player"));
   assert.doesNotMatch(slideCss, /text-transform/);
 });
+
+ test("player is mounted outside app stacking and layout containers", () => {
+  assert.match(page, /createPortal\(<SlideshowPlayer[\s\S]*?document\.body\)/);
+  assert.match(css, /\.cine \{\s*position: fixed; inset: 0; z-index: 9999/);
+});
