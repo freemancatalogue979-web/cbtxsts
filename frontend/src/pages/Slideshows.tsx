@@ -1,6 +1,6 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, CalendarClock, Check, Clapperboard, Copy, Eye, Film, ImagePlus, Loader2, Lock,
-  MonitorPlay, Play, Plus, RotateCcw, Settings2, Sparkles, Trash2, Users, X,
+  MonitorPlay, Play, Plus, RotateCcw, Settings2, Sparkles, Trash2, Users, X, Upload, Download,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -15,6 +15,7 @@ import {
 import { Empty, ErrorNote, Field, Modal, PageTitle, Spinner } from "../components/ui";
 import { HeroPickerModal } from "../components/HeroPicker";
 import { splashOptions } from "../lib/slideshowSplash";
+import { parseSlideImport, SLIDE_IMPORT_TEMPLATE } from "../lib/slideImport";
 import { SlideFrame, SlideView } from "../components/SlideView";
 import { SlideshowPlayer, enterFullscreen } from "../components/SlideshowPlayer";
 
@@ -217,6 +218,7 @@ function Editor({ id, me, onPlay }: { id: number; me: User; onPlay: (s: Slidesho
   const [tab, setTab] = useState<"slide" | "show">("slide");
   const [save, setSave] = useState<SaveState>("saved");
   const [replay, setReplay] = useState(0);
+  const [importing, setImporting] = useState(false);
   const [heroes, setHeroes] = useState<Hero[]>([]);
   const pending = useRef<Record<string, unknown> | null>(null);
   const timer = useRef<number | null>(null);
@@ -331,8 +333,15 @@ function Editor({ id, me, onPlay }: { id: number; me: User; onPlay: (s: Slidesho
             onChange={(e) => meta({ title: e.target.value })} onBlur={(e) => { if (!e.target.value.trim()) meta({ title: "Untitled slideshow" }); }} />
           : <h1 className="text-lg font-extrabold flex-1 min-w-0 break-words">{show.title}</h1>}
         {canEdit && <SaveBadge state={save} onRetry={() => void flush()} />}
+        {canEdit && <button type="button" className="btn-ghost" onClick={() => setImporting(true)}><Upload size={15} /> Import text</button>}
         <button type="button" className="btn-primary" onClick={() => runNow()}><MonitorPlay size={15} /> Run slideshow</button>
       </div>
+      {canEdit && importing && <SlideImportDialog deck={deck} onClose={() => setImporting(false)} onImport={(chapters, settings, mode) => {
+        const first = mode === "append" ? deck.chapters.length : 0;
+        edit((d) => ({ ...d, chapters: mode === "append" ? [...d.chapters, ...chapters] : chapters, settings: { ...d.settings, ...settings } }));
+        setSel({ chapter: first, slide: chapters[0]?.slides.length ? 0 : null });
+        setTab("slide"); setImporting(false);
+      }} />}
       {err != null && show && <ErrorNote error={err} />}
       <div className="text-[12px] text-faint flex flex-wrap gap-x-3 gap-y-1 items-center">
         <span>{deck.chapters.length} {deck.chapters.length === 1 ? "chapter" : "chapters"} · {slideCount(deck)} slides · {fmtRuntime(deckSeconds(deck))}</span>
@@ -454,6 +463,65 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 function LayoutGlyph({ layout }: { layout: SlideLayout }) {
   return <span className={`slides-glyph slides-glyph--${layout}`} aria-hidden="true"><i /><i /><i /></span>;
+}
+
+function SlideImportDialog({ deck, onClose, onImport }: {
+  deck: Deck; onClose: () => void;
+  onImport: (chapters: Chapter[], settings: Partial<Deck["settings"]>, mode: "append" | "replace") => void;
+}) {
+  const [text, setText] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [mode, setMode] = useState<"append" | "replace">("append");
+  const parsed = useMemo(() => text.trim() ? parseSlideImport(text) : null, [text]);
+  const chapters = parsed?.chapters ?? [];
+  const count = chapters.reduce((n, c) => n + c.slides.length, 0);
+  const existingChapters = mode === "append" ? deck.chapters.length : 0;
+  const existingSlides = mode === "append" ? slideCount(deck) : 0;
+  const combined = { ...deck, chapters: mode === "append" ? [...deck.chapters, ...chapters] : chapters, settings: { ...deck.settings, ...parsed?.settings } };
+  // Leave room for JSON escaping and the backend's serialization overhead.
+  const serialized = JSON.stringify(combined);
+  const safeSize = serialized.length + (serialized.match(/[^\x00-\x7f]/g)?.length ?? 0) * 5;
+  const limitError = existingChapters + chapters.length > 40 || existingSlides + count > 400
+    ? "The result would exceed 40 chapters or 400 slides. Choose replace or reduce the file."
+    : safeSize > 1_300_000 ? "The resulting slideshow is too large to save. Shorten the text or split it into multiple slideshows." : "";
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([SLIDE_IMPORT_TEMPLATE], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "slideshow-template.txt"; a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const load = async (file: File | undefined) => {
+    setFileError("");
+    if (!file) return;
+    if (!/\.txt$/i.test(file.name)) { setFileError("Choose a .txt file."); return; }
+    if (file.size > 1_000_000) { setFileError("The file must be under 1 MB."); return; }
+    try { setText(await file.text()); } catch { setFileError("Couldn't read this file. Please try again."); }
+  };
+  return <Modal title="Import slides from text" onClose={onClose}>
+    <div className="space-y-3 max-h-[75vh] overflow-y-auto pr-1 text-sm">
+      <p className="text-mute">Download the template, fill it in, then upload it here. You can also paste or edit the text below. Nothing changes until you confirm.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-ghost" onClick={download}><Download size={15} /> Download template</button>
+        <label className="btn-ghost cursor-pointer"><Upload size={15} /> Choose .txt file<input className="sr-only" type="file" accept=".txt,text/plain" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {fileError && <p role="alert" className="text-danger">{fileError}</p>}
+      <Field label="File contents"><textarea className="input min-h-[180px] font-mono text-xs" maxLength={1_000_000} value={text} onChange={(e) => { setFileError(""); setText(e.target.value); }} placeholder={'[chapter: Introduction]\n[slide: title]\ntitle: Welcome'} /></Field>
+      <p className="text-faint text-xs">Start each chapter with [chapter: Name] and each slide with [slide: layout]. Use body: followed by | lines for multiple points. The downloaded template explains all options.</p>
+      <fieldset className="space-y-1"><legend className="font-bold">Import into this slideshow</legend>
+        <label className="flex gap-2 items-start"><input type="radio" checked={mode === "append"} onChange={() => setMode("append")} /> Add after existing chapters</label>
+        <label className="flex gap-2 items-start"><input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} /> Replace all existing chapters and slides</label>
+      </fieldset>
+      {mode === "replace" && <p className="text-amber text-xs">Replacing removes the current chapters and slides when you confirm. Duplicate the slideshow first if you want a backup.</p>}
+      {parsed && <div className="card p-3 space-y-2">
+        <div className="font-bold">Preview: {chapters.length} chapters · {count} slides</div>
+        <ul className="space-y-1 max-h-40 overflow-y-auto">{chapters.map((c) => <li key={c.id} className="break-words"><b>{c.title}</b> — {c.slides.length} slides: {c.slides.map((s) => s.title || s.hero || s.layout).join(", ") || "empty"}</li>)}</ul>
+        {Object.keys(parsed.settings).length > 0 && <p className="text-amber text-xs">The file will update these show settings: {Object.keys(parsed.settings).join(", ")}.</p>}
+        {parsed.errors.length > 0 && <div role="alert" className="text-danger"><p>Fix these before importing:</p><ul className="list-disc pl-5 max-h-40 overflow-y-auto">{parsed.errors.map ( (e, i) => <li key={i}>{e}</li>)}</ul></div>}
+        {limitError && <p role="alert" className="text-danger">{limitError}</p>}
+      </div>}
+      <div className="flex justify-end flex-wrap gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-primary" disabled={!parsed || !!fileError || parsed.errors.length > 0 || !!limitError} onClick={() => { if (parsed && !parsed.errors.length && !limitError) onImport(parsed.chapters, parsed.settings, mode); }}>Import {count || ""} slides</button></div>
+    </div>
+  </Modal>;
 }
 
 function SlideForm({ slide, heroes, onChange, defaultDuration }: { slide: Slide; heroes: Hero[]; onChange: (p: Partial<Slide>) => void; defaultDuration: number }) {
