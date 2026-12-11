@@ -104,3 +104,20 @@ test("no shouting: nothing forced to capitals", () => {
   assert.match(page, /createPortal\(<SlideshowPlayer[\s\S]*?document\.body\)/);
   assert.match(css, /\.cine \{\s*position: fixed; inset: 0; z-index: 9999/);
 });
+
+test("long lessons are not truncated and can scroll on small screens", () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `Point ${i}`);
+  assert.equal(S.bodyLines(lines.join("\n")).length, 12);
+  assert.equal(S.statLines(lines.join("\n")).length, 12);
+  assert.match(css, /\.cine-center, \.cine-block, \.cine-lower, \.cine-split__text \{[\s\S]*?overflow-y: auto/);
+  assert.match(css, /\.slides-preview \.cine-frame \{ aspect-ratio: 4 \/ 3/);
+  assert.match(player, /Math\.abs\(dy\) > 15/);
+});
+
+test("hero art is available on every slide layout", () => {
+  assert.match(view, /heroArt\(s\.hero\), heroOfficial\(s\.hero, "smallmap"\)/);
+  for (const layout of ["bullets", "quote", "stat"]) {
+    const part = view.split(`case "${layout}":`)[1].split(/\n    (?:case |default:)/)[0];
+    assert.match(part, /image \? \[image\] : heroSrcs/);
+  }
+});

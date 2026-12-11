@@ -1993,7 +1993,7 @@ html[data-effects="calm"] .share-scroll { scroll-behavior: auto; }
 .cine-para--tick { padding-left: 1.6em; position: relative; }
 .cine-para--tick::before { content: ""; position: absolute; left: 0.2em; top: 0.62em; width: 0.7em; height: 2px; background: var(--accent); box-shadow: 0 0 1cqw var(--accent); }
 .cine-rule { width: 14cqw; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent); box-shadow: 0 0 2cqw var(--accent); }
-.cine-word, .cine-rise { display: inline-block; opacity: 0; animation: cine-rise 1.1s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 95ms + 280ms); }
+.cine-word, .cine-rise { display: inline-block; opacity: 0; animation: cine-rise 1.1s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(min(var(--i, 0), 12) * 95ms + 280ms); }
 .cine-rise { display: block; }
 @keyframes cine-rise { from { opacity: 0; transform: translate3d(0, 0.45em, 0) scale(0.98); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
 
@@ -2020,7 +2020,7 @@ html[data-effects="calm"] .share-scroll { scroll-behavior: auto; }
 .cine-point {
   display: flex; align-items: baseline; gap: 2cqw; opacity: 0;
   animation: cine-point 0.9s cubic-bezier(.2,.7,.2,1) both;
-  animation-delay: calc(700ms + var(--i) * min(1600ms, var(--dur) * 0.5 / var(--n)));
+  animation-delay: calc(700ms + min(var(--i), 8) * min(400ms, var(--dur) * 0.35 / var(--n)));
 }
 .cine-point__no { color: var(--accent); font-weight: 800; font-size: min(1.8cqw, 3.4cqh); min-width: 3.4ch; text-shadow: 0 0 2cqw var(--accent); }
 .cine-point__text { font-size: min(2.7cqw, 5cqh); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
@@ -2074,7 +2074,7 @@ html[data-effects="calm"] .share-scroll { scroll-behavior: auto; }
 /* Full-screen shell */
 .cine {
   position: fixed; inset: 0; z-index: 9999; background: #000; color: #fff; outline: none;
-  overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: contain;
+  overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior: contain;
 }
 .cine--idle { cursor: none; }
 .cine-vignette { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(120% 95% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.6) 100%); }
@@ -2224,3 +2224,27 @@ html[data-effects="calm"] .share-scroll { scroll-behavior: auto; }
 .slides-pic { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: #000; }
 .slides-pic__img { width: 100%; height: 100%; object-fit: cover; }
 .slides-pic__x { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: #fff; background: rgb(0 0 0 / 0.65); }
+
+/* Keep long lessons accessible instead of clipping them inside the slide. */
+.cine-center, .cine-block, .cine-lower, .cine-split__text {
+  min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
+}
+.cine-center, .cine-block { justify-content: safe center; }
+.cine-center > *, .cine-block > *, .cine-lower > *, .cine-split__text > * { flex-shrink: 0; }
+.cine-lower { max-height: 100%; }
+.cine-split__text { align-self: center; }
+.cine-stats { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.cine-hero-art__img { object-fit: contain; object-position: right center; }
+@container (max-aspect-ratio: 1/1) {
+  .cine-block--hero { justify-content: safe flex-end; }
+  .cine-split { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .cine-split__text { align-self: stretch; }
+  .cine-stats { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .slides-preview .cine-frame { aspect-ratio: 4 / 3; }
+}
+
+/* Let selected artwork remain visible behind teaching text. */
+.cine-scene--bullets .cine-bg--dim, .cine-scene--quote .cine-bg--dim, .cine-scene--stat .cine-bg--dim { filter: brightness(0.8) saturate(1.1); }

@@ -207,6 +207,7 @@ export function SlideshowPlayer({ show, start, onExit }: {
     swipe.current = null;
     if (!s || (e.target as HTMLElement).closest(".cine-ui, button, a")) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (Math.abs(dy) > 15) return; // Let long slide content scroll without changing slides.
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { go(index + (dx < 0 ? 1 : -1)); poke(); return; }
     if (panel) { setPanel(null); return; }
     const w = root.current?.clientWidth ?? window.innerWidth;

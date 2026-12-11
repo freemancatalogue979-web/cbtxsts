@@ -246,12 +246,12 @@ export function countdown(at: Date, now: Date = new Date()): string {
 
 /** Stat slide lines: "62% | Win rate" → value + label. */
 export function statLines(body: string | undefined): { value: string; label: string }[] {
-  return (body ?? "").split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 4).map((line) => {
+  return (body ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
     const [value, ...rest] = line.split("|");
     return { value: value.trim(), label: rest.join("|").trim() };
   });
 }
-export const bodyLines = (body: string | undefined, max = 8) => (body ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, max);
+export const bodyLines = (body: string | undefined, max = Infinity) => (body ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, max);
 
 export function letterboxOn(deck: Deck, theme: ThemeDef): boolean {
   return deck.settings.letterbox === "on" || (deck.settings.letterbox === "auto" && theme.letterbox);

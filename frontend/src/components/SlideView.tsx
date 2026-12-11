@@ -124,8 +124,8 @@ export function SlideView({ scene, theme, ms = 8000, still = false, paused = fal
     }
     case "bullets":
       content = <>
-        {bg(image ? [image] : [], "cine-bg--dim")}
-        {image && <div className="cine-shade" aria-hidden="true" />}
+        {bg(image ? [image] : heroSrcs, "cine-bg--dim")}
+        {(image || heroSrcs.length > 0) && <div className="cine-shade" aria-hidden="true" />}
         <div className="cine-block">
           {eyebrow && <div className="cine-eyebrow cine-rise" style={{ "--i": 0 } as CSSProperties}>{eyebrow}</div>}
           {s.title && <h2 className="cine-h cine-h--md"><Words text={s.title} base={1} /></h2>}
@@ -140,8 +140,8 @@ export function SlideView({ scene, theme, ms = 8000, still = false, paused = fal
       break;
     case "quote":
       content = <>
-        {bg(image ? [image] : [], "cine-bg--dim")}
-        {image && <div className="cine-shade" aria-hidden="true" />}
+        {bg(image ? [image] : heroSrcs, "cine-bg--dim")}
+        {(image || heroSrcs.length > 0) && <div className="cine-shade" aria-hidden="true" />}
         <div className="cine-center cine-center--quote">
           <div className="cine-quote-mark cine-rise" style={{ "--i": 0 } as CSSProperties} aria-hidden="true">“</div>
           <blockquote className="cine-quote"><Words text={s.body || s.title || "…"} base={1} /></blockquote>
@@ -164,12 +164,12 @@ export function SlideView({ scene, theme, ms = 8000, still = false, paused = fal
     case "stat": {
       const stats = statLines(s.body);
       content = <>
-        {bg(image ? [image] : [], "cine-bg--dim")}
-        {image && <div className="cine-shade" aria-hidden="true" />}
+        {bg(image ? [image] : heroSrcs, "cine-bg--dim")}
+        {(image || heroSrcs.length > 0) && <div className="cine-shade" aria-hidden="true" />}
         <div className="cine-center">
           {eyebrow && <div className="cine-eyebrow cine-rise" style={{ "--i": 0 } as CSSProperties}>{eyebrow}</div>}
           {s.title && <h2 className="cine-h cine-h--sm"><Words text={s.title} base={1} /></h2>}
-          <div className="cine-stats" style={{ "--cols": Math.max(1, stats.length) } as CSSProperties}>
+          <div className="cine-stats" style={{ "--cols": Math.max(1, Math.min(4, stats.length)) } as CSSProperties}>
             {stats.map((st, i) => <div key={i} className="cine-stat cine-rise" style={{ "--i": 3 + i * 2 } as CSSProperties}>
               <div className="cine-stat__value">{st.value}</div>
               {st.label && <div className="cine-stat__label">{st.label}</div>}
