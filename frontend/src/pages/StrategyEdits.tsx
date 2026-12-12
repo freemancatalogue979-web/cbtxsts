@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowDown, ArrowUp, CircleSlash2, Copy, Download, Upload, Film, Map as MapIcon, Play, Plus, Route, Save, Shield, Sparkles, Swords, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, CircleSlash2, Copy, Download, Upload, Film, Map as MapIcon, Play, Plus, Route, Save, Undo2, Redo2, Shield, Sparkles, Swords, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { navigate } from "../lib/util";
 import type { Hero, User } from "../lib/types";
@@ -73,6 +73,9 @@ function EditLibrary() {
 function EditEditor({ id }: { id: number }) {
   const [record, setRecord] = useState<EditRecord | null>(null);
   const [scenes, setScenes] = useState<EditScene[]>([]);
+  const sceneRef = useRef<EditScene[]>([]);
+  const history = useRef<{ past: { scenes: EditScene[]; selected: number }[]; future: { scenes: EditScene[]; selected: number }[]; lastKey: string; lastAt: number }>({ past: [], future: [], lastKey: "", lastAt: 0 });
+  const [historyCounts, setHistoryCounts] = useState({ undo: 0, redo: 0 });
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState(0);
   const [heroes, setHeroes] = useState<Hero[]>([]);
@@ -87,6 +90,8 @@ function EditEditor({ id }: { id: number }) {
   const [draftSide, setDraftSide] = useState<"ours" | "enemy">("enemy");
   const [editTime, setEditTime] = useState(0);
   const [previewPlay, setPreviewPlay] = useState(false);
+  const [recordMotion, setRecordMotion] = useState(false);
+  const lastRecorded = useRef<{ id: string; time: number }>({ id: "", time: -1 });
   const [mapTool, setMapTool] = useState<"move" | "arrow">("move");
   const [arrowCurve, setArrowCurve] = useState<RoadCurve>("straight");
   const [activeToken, setActiveToken] = useState<string | null>(null);
@@ -94,18 +99,18 @@ function EditEditor({ id }: { id: number }) {
   useEffect(() => {
     api.get<EditRecord>(`/slideshows/${id}`).then((r) => {
       if (r.data.kind !== "strategy-edit" || !Array.isArray(r.data.scenes)) throw new Error("This is not a strategy edit.");
-      setRecord(r); setScenes(r.data.scenes); setTitle(r.title);
+      setRecord(r); sceneRef.current = r.data.scenes; setScenes(r.data.scenes); setTitle(r.title);
     }).catch(setErr);
     api.get<Hero[]>("/heroes").then(setHeroes).catch(() => setHeroes([]));
   }, [id]);
   useEffect(() => { const onUnload = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; window.addEventListener("beforeunload", onUnload); return () => window.removeEventListener("beforeunload", onUnload); }, [dirty]);
   useEffect(() => {
-    if (!record?.can_edit || !dirty || saving || saveError || !title.trim()) return;
+    if (!record?.can_edit || !dirty || saving || saveError || previewPlay || !title.trim()) return;
     const timer = window.setTimeout(() => { void save(); }, 1500);
     return () => window.clearTimeout(timer);
-  }, [record?.can_edit, dirty, saving, saveError, title, scenes]);
+  }, [record?.can_edit, dirty, saving, saveError, previewPlay, title, scenes]);
   const scene = scenes[selected];
-  useEffect(() => { setEditTime(0); setPreviewPlay(false); setActiveToken(null); }, [selected]);
+  useEffect(() => { setEditTime(0); setPreviewPlay(false); setRecordMotion(false); setActiveToken(null); }, [selected]);
   useEffect(() => {
     if (!previewPlay || !scene || scene.type !== "map") return;
     let frame = 0, previous = performance.now();
@@ -113,11 +118,30 @@ function EditEditor({ id }: { id: number }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [previewPlay, scene?.id, scene?.type, scene?.seconds]);
-  useEffect(() => { if (scene && editTime >= scene.seconds) setPreviewPlay(false); }, [editTime, scene?.seconds]);
-  function update(patch: Partial<EditScene>) { setScenes((all) => all.map((s, i) => i === selected ? { ...s, ...patch } : s)); setDirty(true); }
-  function add(type: EditSceneType) { if (scenes.length >= 80) return; const next = newEditScene(type); next.stepGroup = scene?.stepGroup || (scene?.type === "roadmap" ? roadmapSteps(scene)[scene.active] : "") || ""; setScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }
-  function duplicate() { if (!scene || scenes.length >= 80) return; setScenes((all) => [...all.slice(0, selected + 1), copyScene(scene), ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }
-  function move(dir: number) { const target = selected + dir; if (target < 0 || target >= scenes.length) return; const next = [...scenes]; [next[selected], next[target]] = [next[target], next[selected]]; setScenes(next); setSelected(target); setDirty(true); }
+  useEffect(() => { if (scene && editTime >= scene.seconds) { setPreviewPlay(false); setRecordMotion(false); } }, [editTime, scene?.seconds]);
+  function applyScenes(change: EditScene[] | ((scenes: EditScene[]) => EditScene[]), key = "") {
+    const h = history.current, now = Date.now();
+    const next = typeof change === "function" ? change(sceneRef.current) : change;
+    if (!key || key !== h.lastKey || now - h.lastAt > 500) {
+      h.past.push({ scenes: sceneRef.current, selected });
+      if (h.past.length > 40) h.past.shift();
+    }
+    h.lastAt = now; h.lastKey = key; h.future = [];
+    sceneRef.current = next; setScenes(next); setDirty(true);
+    setHistoryCounts({ undo: h.past.length, redo: 0 });
+  }
+  function historyStep(direction: "undo" | "redo") {
+    if (saving || !record?.can_edit) return;
+    const h = history.current, from = direction === "undo" ? h.past : h.future, to = direction === "undo" ? h.future : h.past;
+    const state = from.pop(); if (!state) return;
+    to.push({ scenes: sceneRef.current, selected }); h.lastKey = ""; h.lastAt = 0;
+    sceneRef.current = state.scenes; setScenes(state.scenes); setSelected(Math.min(state.selected, state.scenes.length - 1)); setDirty(true);
+    setHistoryCounts({ undo: h.past.length, redo: h.future.length });
+  }
+  function update(patch: Partial<EditScene>) { applyScenes((all) => all.map((s, i) => i === selected ? { ...s, ...patch } : s), `scene-${selected}-${Object.keys(patch).sort().join("-")}`); }
+  function add(type: EditSceneType) { if (scenes.length >= 80) return; const next = newEditScene(type); next.stepGroup = scene?.stepGroup || (scene?.type === "roadmap" ? roadmapSteps(scene)[scene.active] : "") || ""; applyScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); }
+  function duplicate() { if (!scene || scenes.length >= 80) return; applyScenes((all) => [...all.slice(0, selected + 1), copyScene(scene), ...all.slice(selected + 1)]); setSelected(selected + 1); }
+  function move(dir: number) { const target = selected + dir; if (target < 0 || target >= scenes.length) return; const next = [...scenes]; [next[selected], next[target]] = [next[target], next[selected]]; applyScenes(next); setSelected(target); }
   async function save() {
     if (!record?.can_edit || saving || !title.trim()) return;
     setSaving(true); setErr(null); setSaveError(false);
@@ -134,6 +158,7 @@ function EditEditor({ id }: { id: number }) {
   return <div className="edits-page space-y-4">
     <div className="flex flex-wrap gap-2 items-center"><button className="btn-ghost" onClick={back}><ArrowLeft size={15} /> Studio</button>
       <input className="input flex-1 min-w-[10rem] font-bold" aria-label="Edit title" maxLength={160} value={title} disabled={!editable || saving} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
+      {editable && <><button className="btn-ghost" title="Undo scene changes" disabled={saving || !historyCounts.undo} onClick={() => historyStep("undo")}><Undo2 size={15} /> Undo</button><button className="btn-ghost" title="Redo scene changes" disabled={saving || !historyCounts.redo} onClick={() => historyStep("redo")}><Redo2 size={15} /> Redo</button></>}
       {editable && <button className="btn-ghost" onClick={() => void save()} disabled={!dirty || saving || !title.trim()}><Save size={15} /> {saving ? "Saving…" : saveError ? "Retry save" : dirty ? "Save now" : "Saved"}</button>}
       <button className="btn-ghost" onClick={() => { const file = new Blob([JSON.stringify(exportProject(title, scenes), null, 2)], { type: "application/json" }); const url = URL.createObjectURL(file); const a = document.createElement("a"); a.href = url; a.download = "strategy-edit.json"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }}><Download size={15} /> Export project</button>
       <button className="btn-ghost" onClick={() => { if (!navigator.clipboard) { setErr(new Error("Copy the link from your address bar instead.")); return; } void navigator.clipboard.writeText(window.location.href).catch(() => setErr(new Error("Could not copy the link. Copy it from the address bar instead."))); }}><Copy size={15} /> Copy link</button>
@@ -145,15 +170,15 @@ function EditEditor({ id }: { id: number }) {
       <aside className="card p-3 space-y-2"><h2 className="font-bold">Scenes</h2>{scenes.map((s, i) => <button key={s.id} className={`edit-scene-row ${i === selected ? "edit-scene-row--active" : ""}`} onClick={() => setSelected(i)}><span>{String(i + 1).padStart(2, "0")}</span><span className="min-w-0"><strong className="block truncate">{s.title || kinds.find((k) => k.id === s.type)?.label}</strong><small className="block truncate">{s.stepGroup || kinds.find((k) => k.id === s.type)?.label}</small></span></button>)}
         {editable && <><p className="text-xs text-faint pt-2">Add a scene</p><div className="grid gap-1">{kinds.map((k) => <button key={k.id} className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={() => add(k.id)}><Plus size={13} /> {k.label}</button>)}</div></>}
       </aside>
-      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving && !previewPlay} onTokens={(tokens) => update({ tokens })} onRoadNodes={(roadNodes) => update({ roadNodes })} mapTool={mapTool} arrowCurve={arrowCurve} onAddArrow={(arrow) => update({ arrows: [...(scene.arrows ?? []), arrow] })} time={scene.type === "map" ? editTime : undefined} activeToken={activeToken} onSelectToken={setActiveToken} onMoveToken={(id, x, y) => { setActiveToken(id); const t = Math.min(scene.seconds, Math.round(editTime * 10) / 10); update({ tokens: scene.tokens.map((v) => v.id === id ? setTokenKeyframe(v, t, x, y) : v) }); }} /></div>
-        {editable && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={saving || selected === 0} onClick={() => move(-1)}>Move up</button><button className="btn-ghost" disabled={saving || selected === scenes.length - 1} onClick={() => move(1)}>Move down</button><button className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={duplicate}><Copy size={14} /> Duplicate scene</button><button className="btn-ghost" disabled={saving || scenes.length <= 1} onClick={() => { if (confirm("Delete this scene?")) { setScenes(scenes.filter((_, i) => i !== selected)); setSelected(Math.max(0, selected - 1)); setDirty(true); } }}><Trash2 size={14} /> Delete scene</button></div>}
+      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving && (!previewPlay || recordMotion)} onTokens={(tokens) => update({ tokens })} onRoadNodes={(roadNodes) => update({ roadNodes })} mapTool={mapTool} arrowCurve={arrowCurve} onAddArrow={(arrow) => update({ arrows: [...(scene.arrows ?? []), arrow] })} time={scene.type === "map" ? editTime : undefined} activeToken={activeToken} onSelectToken={setActiveToken} onMoveToken={(id, x, y) => { setActiveToken(id); const t = Math.min(scene.seconds, recordMotion ? Math.round(editTime * 2) / 2 : Math.round(editTime * 10) / 10); if (recordMotion && lastRecorded.current.id === id && lastRecorded.current.time === t) return; if (recordMotion) lastRecorded.current = { id, time: t }; update({ tokens: scene.tokens.map((v) => v.id === id ? setTokenKeyframe(v, t, x, y) : v) }); }} /></div>
+        {editable && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={saving || selected === 0} onClick={() => move(-1)}>Move up</button><button className="btn-ghost" disabled={saving || selected === scenes.length - 1} onClick={() => move(1)}>Move down</button><button className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={duplicate}><Copy size={14} /> Duplicate scene</button><button className="btn-ghost" disabled={saving || scenes.length <= 1} onClick={() => { if (confirm("Delete this scene?")) { applyScenes(scenes.filter((_, i) => i !== selected)); setSelected(Math.max(0, selected - 1)); } }}><Trash2 size={14} /> Delete scene</button></div>}
         {scene.type === "map" && <div className="studio-timeline">
           <div className="studio-timeline__head"><div><strong>Motion timeline</strong><p>Select a hero, move the playhead, then drag it to set a position keyframe.</p></div><span>{editTime.toFixed(1)}s / {scene.seconds}s</span></div>
-          <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-ghost" onClick={() => { if (editTime >= scene.seconds) setEditTime(0); setPreviewPlay(!previewPlay); }}>{previewPlay ? "Pause preview" : "Play preview"}</button><button type="button" className="btn-ghost" onClick={() => { setPreviewPlay(false); setEditTime(0); }}>Start</button><label className="sr-only" htmlFor="motion-playhead">Scene playhead in seconds</label><input id="motion-playhead" className="flex-1 min-w-[120px]" type="range" min={0} max={scene.seconds} step={0.1} value={Math.min(editTime, scene.seconds)} onChange={(e) => { setPreviewPlay(false); setEditTime(Number(e.target.value)); }} /></div>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-ghost" onClick={() => { if (editTime >= scene.seconds) setEditTime(0); setRecordMotion(false); setPreviewPlay(!previewPlay); }}>{previewPlay ? "Pause preview" : "Play preview"}</button>{editable && <button type="button" className={`btn-ghost ${recordMotion ? "edit-tool-active" : ""}`} disabled={saving || mapTool !== "move"} aria-pressed={recordMotion} onClick={() => { if (recordMotion) { setRecordMotion(false); setPreviewPlay(false); } else { if (editTime >= scene.seconds) setEditTime(0); lastRecorded.current = { id: "", time: -1 }; setRecordMotion(true); setPreviewPlay(true); } }}>{recordMotion ? "Stop recording" : "Record movement"}</button>}<button type="button" className="btn-ghost" onClick={() => { setRecordMotion(false); setPreviewPlay(false); setEditTime(0); }}>Start</button><label className="sr-only" htmlFor="motion-playhead">Scene playhead in seconds</label><input id="motion-playhead" className="flex-1 min-w-[120px]" type="range" min={0} max={scene.seconds} step={0.1} value={Math.min(editTime, scene.seconds)} onChange={(e) => { setRecordMotion(false); setPreviewPlay(false); setEditTime(Number(e.target.value)); }} /></div>
           {!scene.tokens.length && <p className="text-xs text-mute">Place a hero on the map to start animating.</p>}
           {scene.tokens.map((token) => <div className={`studio-track ${activeToken === token.id ? "studio-track--selected" : ""}`} key={token.id}><button type="button" className="studio-track__name" onClick={() => setActiveToken(token.id)}><HeroImg name={token.hero} size={24} /><span>{token.label || token.hero}</span></button><div className="studio-track__rail"><span className="studio-track__line" /><button type="button" className="studio-key" style={{ left: "0%" }} aria-label={`${token.hero} start position`} onClick={() => { setPreviewPlay(false); setActiveToken(token.id); setEditTime(0); }} />{(token.keyframes ?? []).filter((f) => f.time <= scene.seconds).map((f) => <button type="button" key={f.time} className="studio-key" style={{ left: `${Math.min(100, f.time / scene.seconds * 100)}%` }} aria-label={`${token.hero} keyframe at ${f.time} seconds`} onClick={() => { setPreviewPlay(false); setActiveToken(token.id); setEditTime(f.time); }} />)}</div></div>)}
           {editable && activeToken && <div className="flex flex-wrap gap-2"><button type="button" className="btn-ghost" disabled={saving || previewPlay} onClick={() => { const token = scene.tokens.find((t) => t.id === activeToken); if (token) { const p = tokenAt(token, editTime); update({ tokens: scene.tokens.map((v) => v.id === token.id ? setTokenKeyframe(v, Math.min(scene.seconds, editTime), p.x, p.y) : v) }); } }}>Add keyframe here</button><button type="button" className="btn-ghost" disabled={saving || previewPlay || editTime < .1 || !scene.tokens.find((t) => t.id === activeToken)?.keyframes?.some((f) => Math.abs(f.time - editTime) < .051)} onClick={() => update({ tokens: scene.tokens.map((v) => v.id === activeToken ? removeTokenKeyframe(v, Math.round(editTime * 10) / 10) : v) })}>Remove keyframe</button></div>}
-          <p className="text-xs text-mute">Position is animated between keyframes. The starting position is at zero. Existing unkeyed map scenes still animate between consecutive scenes during playback.</p>
+          <p className="text-xs text-mute">Record movement samples a dragged hero every half second while the playhead runs. Record another hero in a separate pass. Position is animated between keyframes. The starting position is at zero. Existing unkeyed map scenes still animate between consecutive scenes during playback.</p>
         </div>}
       </main>}
       {scene && <fieldset disabled={!editable || saving} className="card p-3 space-y-3 min-w-0"><h2 className="font-bold">Scene details</h2>
@@ -164,7 +189,7 @@ function EditEditor({ id }: { id: number }) {
         {scene.type === "map" && scene.tokens.some((t) => (t.keyframes ?? []).some((f) => f.time > scene.seconds)) && <p className="text-amber text-xs">Some keyframes are beyond this duration and will not play. Increase the duration to bring them back.</p>}
         {scene.type === "roadmap" && <><label className="edit-label">Roadmap steps, one per line<textarea className="input min-h-[100px]" maxLength={500} value={scene.steps} onChange={(e) => update({ steps: e.target.value })} /></label><label className="edit-label">Current step<input className="input" type="number" min={1} max={Math.max(1, scene.steps.split("\n").filter(Boolean).length)} value={scene.active + 1} onChange={(e) => update({ active: Math.max(0, Math.min(scene.steps.split("\n").filter(Boolean).length - 1, (Number(e.target.value) || 1) - 1)) })} /></label></>}
         {scene.type === "roadmap" && <div className="edit-road-controls">{scene.steps.split("\n").filter((s) => s.trim()).length > 8 && <p role="alert" className="text-amber text-xs">Only the first eight steps appear. Remove extra lines to include them in a different roadmap scene.</p>}<p className="text-xs text-mute">Drag the numbered points on the preview. Choose how each line enters its point.</p>{roadmapNodes(scene).map((node, i) => i > 0 && <label className="edit-label" key={i}>Line to step {i + 1}<select className="input" value={node.curve} onChange={(e) => { const nodes = roadmapNodes(scene); nodes[i] = { ...nodes[i], curve: e.target.value as RoadNode["curve"] }; update({ roadNodes: nodes }); }}><option value="straight">Straight</option><option value="up">Curve up</option><option value="down">Curve down</option></select></label>)}
-          <button type="button" className="btn-ghost w-full" disabled={scenes.length >= 80 || scene.active >= roadmapSteps(scene).length - 1} onClick={() => { const next = copyScene(scene); next.active = scene.active + 1; next.stepGroup = roadmapSteps(scene)[next.active] || ""; setScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }}><Route size={14} /> Add next step scene</button></div>}
+          <button type="button" className="btn-ghost w-full" disabled={scenes.length >= 80 || scene.active >= roadmapSteps(scene).length - 1} onClick={() => { const next = copyScene(scene); next.active = scene.active + 1; next.stepGroup = roadmapSteps(scene)[next.active] || ""; applyScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); }}><Route size={14} /> Add next step scene</button></div>}
         {scene.type === "draft" && <div className="space-y-2"><p className="text-xs text-mute">Add actions in the order they happen. They appear one by one during playback.</p><div className="edit-label">Choose a hero<HeroPickerModal heroes={heroes} value={draftHero} onChange={setDraftHero} /></div><div className="grid grid-cols-2 gap-2"><label className="edit-label">Side<select className="input" value={draftSide} onChange={(e) => setDraftSide(e.target.value === "enemy" ? "enemy" : "ours")}><option value="ours">Our team</option><option value="enemy">Enemy</option></select></label><label className="edit-label">Action<select className="input" value={draftAction} onChange={(e) => setDraftAction(e.target.value === "ban" ? "ban" : "pick")}><option value="pick">Pick</option><option value="ban">Ban</option></select></label></div><button type="button" className="btn-ghost w-full" disabled={!draftHero || (scene.draft ?? []).length >= 20} onClick={() => { const hero = heroes.find((h) => h.id === draftHero); if (hero) { update({ draft: [...(scene.draft ?? []), { id: uid(), hero: hero.name, side: draftSide, action: draftAction }] }); setDraftHero(""); } }}><Plus size={14} /> Add draft action</button>
           {(scene.draft ?? []).map((a, i, list) => <div key={a.id} className="edit-draft-action"><span className="edit-draft-action__number">{i + 1}</span><HeroImg name={a.hero} size={30} /><span className="min-w-0 flex-1 truncate">{a.side === "ours" ? "Our" : "Enemy"} {a.action} · {a.hero}</span><button type="button" disabled={i === 0} aria-label="Move action up" onClick={() => { const next = [...list]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; update({ draft: next }); }}><ArrowUp size={14} /></button><button type="button" disabled={i === list.length - 1} aria-label="Move action down" onClick={() => { const next = [...list]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; update({ draft: next }); }}><ArrowDown size={14} /></button><button type="button" aria-label={`Remove ${a.hero}`} onClick={() => update({ draft: list.filter((x) => x.id !== a.id) })}><X size={14} /></button></div>)}
         </div>}

@@ -98,3 +98,18 @@ test('project files round-trip, keep marker identity and reject malformed data',
   assert.throws(() => edit.readProject({ ...project, scenes: [{ ...map, tokens: [{ ...map.tokens[0], x: 999 }] }] }));
   assert.throws(() => edit.readProject({ ...project, scenes: [map, map] }));
 });
+
+test('studio exposes undo and redo for scene changes with bounded history', () => {
+  assert.match(page, /historyStep\("undo"\)/);
+  assert.match(page, /historyStep\("redo"\)/);
+  assert.match(page, /h\.past\.length > 40/);
+  assert.match(page, /sceneRef\.current = state\.scenes/);
+  assert.match(page, /h\.future = \[\]/);
+});
+
+test('recording uses bounded time samples and autosave waits for playback', () => {
+  assert.match(page, /Record movement/);
+  assert.match(page, /Math\.round\(editTime \* 2\) \/ 2/);
+  assert.match(page, /lastRecorded\.current\.time === t/);
+  assert.match(page, /saveError \|\| previewPlay/);
+});
