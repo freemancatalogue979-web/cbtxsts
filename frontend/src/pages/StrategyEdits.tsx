@@ -24,7 +24,7 @@ function EditLibrary() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
-  const [visibility, setVisibility] = useState("team");
+  const [visibility, setVisibility] = useState("private");
   const load = () => api.get<SlideshowSummary[]>("/slideshows").then((r) => setItems(r.filter((e) => e.kind === "strategy-edit"))).catch(setError);
   useEffect(() => { void load(); }, []);
   async function create() {
@@ -61,12 +61,12 @@ function EditLibrary() {
     <div className="studio-feature-grid"><div><Route size={19} /><span><b>Build the journey</b><small>Shape routes and organise every step</small></span></div><div><Swords size={19} /><span><b>Stage the draft</b><small>Reveal picks and bans in sequence</small></span></div><div><MapIcon size={19} /><span><b>Animate the play</b><small>Move your heroes across the map</small></span></div></div>
     <div className="card studio-create p-4 space-y-3"><div className="flex flex-wrap gap-2 items-center justify-between"><h2 className="font-bold">Create an edit</h2><label className="btn-ghost cursor-pointer"><Upload size={14} /> Import project<input type="file" className="sr-only" accept=".json,application/json" disabled={busy} onChange={(e) => { void importProject(e.target.files?.[0]); e.target.value = ""; }} /></label></div><div className="flex flex-wrap gap-2">
       <input className="input flex-1 min-w-[12rem]" aria-label="Edit title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give your edit a name" />
-      <select className="input !w-auto" aria-label="Who can see this edit" value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="team">Whole team</option><option value="private">Only me</option></select>
+      <select className="input !w-auto" aria-label="Who can see this edit" value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="private">Private draft</option><option value="team">Publish to team</option></select>
       <button className="btn-primary" disabled={!title.trim() || busy} onClick={() => void create()}><Plus size={16} /> Create edit</button>
-    </div><p className="text-xs text-faint">Team edits are visible to signed-in members. Private edits are only visible to you.</p></div>
+    </div><p className="text-xs text-faint">Private drafts are visible only to you. Published edits are visible to signed-in team members.</p></div>
     {error != null && <ErrorNote error={error} />}
     {!items ? <Spinner /> : <><h2 className="font-bold text-lg">Your studio</h2>{!items.length && <p className="text-mute">No edits yet. Create one above to start your first lesson.</p>}
-      <div className="edits-library">{items.map((e) => <article key={e.id} className="edits-card"><button className="text-left min-w-0 flex-1" onClick={() => navigate("edits", e.id)}><span className="edits-kicker">{e.visibility === "private" ? "Private" : "Team edit"}</span><h3 className="font-bold text-lg break-words">{e.title}</h3><p className="text-xs text-mute">{e.author_name || "Team member"} · Open studio</p></button><button className="btn-ghost" disabled={busy} aria-label={`Duplicate ${e.title}`} title="Make a private copy" onClick={() => void duplicate(e)}><Copy size={15} /></button>{e.can_edit && <button className="btn-ghost" aria-label={`Delete ${e.title}`} onClick={() => void remove(e)}><Trash2 size={15} /></button>}</article>)}</div></>}
+      <div className="edits-library">{items.map((e) => <article key={e.id} className="edits-card"><button className="text-left min-w-0 flex-1" onClick={() => navigate("edits", e.id)}><span className="edits-kicker">{e.visibility === "private" ? "Private draft" : "Published to team"}</span><h3 className="font-bold text-lg break-words">{e.title}</h3><p className="text-xs text-mute">{e.author_name || "Team member"} · Open studio</p></button><button className="btn-ghost" disabled={busy} aria-label={`Duplicate ${e.title}`} title="Make a private copy" onClick={() => void duplicate(e)}><Copy size={15} /></button>{e.can_edit && <button className="btn-ghost" aria-label={`Delete ${e.title}`} onClick={() => void remove(e)}><Trash2 size={15} /></button>}</article>)}</div></>}
   </div>;
 }
 
@@ -149,6 +149,18 @@ function EditEditor({ id }: { id: number }) {
     try { const updated = await api.patch<EditRecord>(`/slideshows/${id}`, { title: title.trim(), data: editData(scenes) }); setRecord(updated); setDirty(false); }
     catch (e) { setErr(e); setSaveError(true); } finally { setSaving(false); }
   }
+  async function changeVisibility() {
+    if (!record?.can_edit || saving || !title.trim()) return;
+    const publish = record.visibility === "private";
+    const message = publish ? "Publish this edit to all signed-in team members? The current changes will be saved." : "Make this edit private? Only its creator will be able to see it. The current changes will be saved.";
+    if (!confirm(message)) return;
+    setSaving(true); setErr(null); setSaveError(false);
+    try {
+      const updated = await api.patch<EditRecord>(`/slideshows/${id}`, { title: title.trim(), data: editData(scenes), visibility: publish ? "team" : "private" });
+      setRecord(updated); setDirty(false);
+      if (!updated.can_edit) navigate("edits");
+    } catch (e) { setErr(e); setSaveError(true); } finally { setSaving(false); }
+  }
   function back() { if (!dirty || confirm("You have unsaved changes. Leave without saving?")) navigate("edits"); }
   if (!record) return <div className="space-y-3"><button className="btn-ghost" onClick={back}><ArrowLeft size={16} /> Back</button>{err != null ? <ErrorNote error={err} /> : <Spinner />}</div>;
   const editable = record.can_edit;
@@ -162,12 +174,13 @@ function EditEditor({ id }: { id: number }) {
       <input className="input flex-1 min-w-[10rem] font-bold" aria-label="Edit title" maxLength={160} value={title} disabled={!editable || saving} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
       {editable && <><button className="btn-ghost" title="Undo scene changes" disabled={saving || !historyCounts.undo} onClick={() => historyStep("undo")}><Undo2 size={15} /> Undo</button><button className="btn-ghost" title="Redo scene changes" disabled={saving || !historyCounts.redo} onClick={() => historyStep("redo")}><Redo2 size={15} /> Redo</button></>}
       {editable && <button className="btn-ghost" onClick={() => void save()} disabled={!dirty || saving || !title.trim()}><Save size={15} /> {saving ? "Saving…" : saveError ? "Retry save" : dirty ? "Save now" : "Saved"}</button>}
+      {editable && <button className="btn-ghost" disabled={saving || !title.trim()} onClick={() => void changeVisibility()}>{record.visibility === "private" ? "Publish to team" : "Make private"}</button>}
       <button className="btn-ghost" onClick={() => { const file = new Blob([JSON.stringify(exportProject(title, scenes), null, 2)], { type: "application/json" }); const url = URL.createObjectURL(file); const a = document.createElement("a"); a.href = url; a.download = "strategy-edit.json"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }}><Download size={15} /> Export project</button>
       <button className="btn-ghost" onClick={() => { if (!navigator.clipboard) { setErr(new Error("Copy the link from your address bar instead.")); return; } void navigator.clipboard.writeText(window.location.href).catch(() => setErr(new Error("Could not copy the link. Copy it from the address bar instead."))); }}><Copy size={15} /> Copy link</button>
       <button className="btn-primary" disabled={!scenes.length} onClick={() => { enterFullscreen(); setPlaying(true); }}><Play size={15} /> Play edit</button>
     </div>
     {err != null && <ErrorNote error={err} />}
-    <p className="text-xs text-mute">{editable ? "Changes save automatically. Wait for “Saved” before leaving or sharing." : "View only · the creator controls edits."} Team members can open this edit from Strategy edits.</p>
+    <p className="text-xs text-mute">{editable ? "Changes save automatically. Wait for “Saved” before leaving or sharing." : "View only · the creator controls edits."} {record.visibility === "private" ? " This is a private draft; only its creator can open it." : " Published to the team; signed-in members can open it from Strategy edits."}</p>
     <div className="edits-workspace">
       <aside className="card p-3 space-y-2"><h2 className="font-bold">Scenes</h2>{scenes.map((s, i) => <button key={s.id} className={`edit-scene-row ${i === selected ? "edit-scene-row--active" : ""}`} onClick={() => setSelected(i)}><span>{String(i + 1).padStart(2, "0")}</span><span className="min-w-0"><strong className="block truncate">{s.title || kinds.find((k) => k.id === s.type)?.label}</strong><small className="block truncate">{s.stepGroup || kinds.find((k) => k.id === s.type)?.label}</small></span></button>)}
         {editable && <><p className="text-xs text-faint pt-2">Add a scene</p><div className="grid gap-1">{kinds.map((k) => <button key={k.id} className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={() => add(k.id)}><Plus size={13} /> {k.label}</button>)}</div></>}

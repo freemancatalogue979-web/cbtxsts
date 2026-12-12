@@ -65,6 +65,19 @@ class SlideshowTests(unittest.TestCase):
         self.assertEqual(copied["visibility"], "private")
         self.assertEqual(self.req("GET", f"/{copied['id']}", "owner")[0], 404)
 
+    def test_strategy_publish_and_return_to_private(self):
+        data = {"kind": "strategy-edit", "chapters": [], "scenes": []}
+        created = self.req("POST", "", payload={"title": "Draft edit", "visibility": "private", "data": data})[1]
+        path = f"/{created['id']}"
+        self.assertEqual(self.req("GET", path, "other")[0], 404)
+        self.assertEqual(self.req("GET", path, "admin")[0], 404)
+        self.assertEqual(self.req("PATCH", path, payload={"visibility": "team"})[1]["visibility"], "team")
+        self.assertEqual(self.req("GET", path, "other")[0], 200)
+        self.assertEqual(self.req("PATCH", path, "other", {"visibility": "private"})[0], 403)
+        self.assertEqual(self.req("PATCH", path, "admin", {"visibility": "private"})[1]["visibility"], "private")
+        self.assertEqual(self.req("GET", path, "admin")[0], 404)
+        self.assertEqual(self.req("GET", path, "owner")[0], 200)
+
     def test_private_is_author_only_even_for_admin(self):
         show = self.req("POST", "", payload={"title": "My draft deck", "visibility": "private"})[1]
         for who in ("other", "admin"):

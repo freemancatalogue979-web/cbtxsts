@@ -37,3 +37,7 @@ Map and draft scenes have a seek control in the player. Draft picks and bans app
 ## Tactical zones
 
 In a map scene, use **Tactical zones** to add a danger, vision or objective circle. Adjust its label and radius in the inspector. With Move heroes selected, drag the centre dot or focus it and use arrow keys to move the zone. Zones and arrows are saved with the scene and move with its camera; zone placement is static within that scene. Duplicate the scene if you want a different zone layout later in the lesson.
+
+## Publishing
+
+New edits default to a private draft. Select **Publish to team** in the editor when the lesson is ready; confirm the prompt to save the current changes and make it visible to signed-in team members. Choose **Make private** to restrict it to its creator again. A team administrator can change a team edit, but when an edit becomes private only the creator can open it, including if an administrator made it private. Imported and duplicated projects start private. Selecting “Publish to team” in the creation form publishes immediately.

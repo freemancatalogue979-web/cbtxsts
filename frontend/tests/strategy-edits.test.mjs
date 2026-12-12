@@ -156,3 +156,10 @@ test('tactical zones are portable, bounded and safely independent in copied scen
   assert.match(page, /Tactical zones/);
   assert.match(page, /onMoveZone/);
 });
+
+test('new edits default to private and publication is an explicit confirmed update', () => {
+  assert.match(page, /useState\("private"\)/);
+  assert.match(page, /confirm\(message\)/);
+  assert.match(page, /visibility: publish \? "team" : "private"/);
+  assert.match(page, /Only its creator will be able to see it/);
+});
