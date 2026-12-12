@@ -163,3 +163,16 @@ test('new edits default to private and publication is an explicit confirmed upda
   assert.match(page, /visibility: publish \? "team" : "private"/);
   assert.match(page, /Only its creator will be able to see it/);
 });
+
+test('hero appearance frames animate independently and round-trip', () => {
+  const scene = edit.newEditScene('map');
+  const base = { id: 'h1', hero: 'Masha', label: 'Masha', team: 'enemy', x: 30, y: 40 };
+  const styled = edit.setTokenStyleKeyframe(base, 4, { scale: 2, rotation: 90, opacity: 0 });
+  assert.equal(base.styleFrames, undefined);
+  assert.deepEqual(edit.tokenStyleAt(styled, 2), { time: 2, scale: 1.5, rotation: 45, opacity: .5 });
+  assert.equal(edit.tokenAt(styled, 2).x, 30);
+  scene.tokens = [styled];
+  assert.equal(edit.readProject(edit.exportProject('Look', [scene])).scenes[0].tokens[0].styleFrames[0].scale, 2);
+  const bad = structuredClone(scene); bad.tokens[0].styleFrames[0].opacity = 2;
+  assert.throws(() => edit.readProject(edit.exportProject('Bad look', [bad])));
+});

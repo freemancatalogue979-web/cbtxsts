@@ -41,3 +41,7 @@ In a map scene, use **Tactical zones** to add a danger, vision or objective circ
 ## Publishing
 
 New edits default to a private draft. Select **Publish to team** in the editor when the lesson is ready; confirm the prompt to save the current changes and make it visible to signed-in team members. Choose **Make private** to restrict it to its creator again. A team administrator can change a team edit, but when an edit becomes private only the creator can open it, including if an administrator made it private. Imported and duplicated projects start private. Selecting “Publish to team” in the creation form publishes immediately.
+
+## Hero appearance
+
+Select a hero marker or its position track. The **look** track lets you keyframe size, angle and opacity separately from position. Move the playhead and change a value to add an appearance keyframe; choose a diamond to jump back to it or remove it. Values interpolate over time. In the editor a fully transparent marker remains faintly visible so you can still select it; playback uses the actual opacity. Appearance frames beyond the scene duration remain saved but do not play until the duration is increased.

@@ -1,11 +1,12 @@
 import { uid } from "./slides";
 
 export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
-export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[] }
+export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[]; styleFrames?: TokenStyleKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
 export interface TacticalZone { id: string; kind: "danger" | "vision" | "objective"; x: number; y: number; radius: number; label: string }
 export interface SceneCaption { id: string; start: number; end: number; text: string }
+export interface TokenStyleKeyframe { time: number; scale: number; rotation: number; opacity: number }
 export interface CameraKeyframe { time: number; x: number; y: number; zoom: number }
 export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
@@ -81,6 +82,14 @@ export function readProject(value: unknown): { title: string; scenes: EditScene[
     for (const t of item.tokens) {
       if (!obj(t) || !id(t.id) || tokenIds.has(t.id as string) || !text(t.hero, 100) || !text(t.label, 30) || !["ours", "enemy"].includes(t.team as string) || !num(t.x, 0, 100) || !num(t.y, 0, 100)) return fail();
       tokenIds.add(t.id as string);
+      if (t.styleFrames !== undefined) {
+        if (!Array.isArray(t.styleFrames) || t.styleFrames.length > 1200) return fail();
+        const times = new Set<number>();
+        for (const f of t.styleFrames) {
+          if (!obj(f) || !num(f.time, 0, 120) || !num(f.scale, .3, 3) || !num(f.rotation, -180, 180) || !num(f.opacity, 0, 1) || times.has(f.time as number)) return fail();
+          times.add(f.time as number);
+        }
+      }
       if (t.keyframes !== undefined) {
         if (!Array.isArray(t.keyframes) || t.keyframes.length > 1200) return fail();
         const times = new Set<number>();
@@ -139,4 +148,26 @@ export function captionsAt(scene: EditScene, time: number): string {
 }
 export function draftRevealTime(index: number, count: number, seconds: number): number {
   return .3 + index * Math.min(.8, Math.max(.1, seconds * .65 / Math.max(count, 1)));
+}
+
+/** Hero appearance is a separate track from position. */
+export function tokenStyleAt(token: EditToken, seconds: number): TokenStyleKeyframe {
+  const time = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const saved = (token.styleFrames ?? []).filter((f) => Number.isFinite(f.time) && f.time >= 0 && Number.isFinite(f.scale) && Number.isFinite(f.rotation) && Number.isFinite(f.opacity)).slice().sort((a, b) => a.time - b.time);
+  const frames = saved[0]?.time === 0 ? saved : [{ time: 0, scale: 1, rotation: 0, opacity: 1 }, ...saved];
+  let previous = frames[0];
+  for (const next of frames.slice(1)) {
+    if (time <= next.time) {
+      const r = (time - previous.time) / (next.time - previous.time);
+      return { time, scale: previous.scale + (next.scale - previous.scale) * r, rotation: previous.rotation + (next.rotation - previous.rotation) * r, opacity: previous.opacity + (next.opacity - previous.opacity) * r };
+    }
+    previous = next;
+  }
+  return { ...previous, time };
+}
+export function setTokenStyleKeyframe(token: EditToken, seconds: number, style: Pick<TokenStyleKeyframe, "scale" | "rotation" | "opacity">): EditToken {
+  const time = Math.max(0, Math.min(120, Math.round(seconds * 10) / 10));
+  const clamp = (n: number, lo: number, hi: number, fallback: number) => Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+  const frame = { time, scale: clamp(style.scale, .3, 3, 1), rotation: clamp(style.rotation, -180, 180, 0), opacity: clamp(style.opacity, 0, 1, 1) };
+  return { ...token, styleFrames: [...(token.styleFrames ?? []).filter((f) => Math.abs(f.time - time) > .001), frame].sort((a, b) => a.time - b.time) };
 }
