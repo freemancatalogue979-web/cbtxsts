@@ -57,6 +57,10 @@ class SlideshowTests(unittest.TestCase):
         scene = {"id": "scene1", "type": "map", "tokens": [{"id": "hero1", "hero": "Masha", "x": 20, "y": 30,
                  "keyframes": [{"time": 2.5, "x": 70, "y": 80}]}],
                  "arrows": [{"id": "arrow1", "x1": 20, "y1": 30, "x2": 70, "y2": 80, "curve": "up"}]}
+        scene["cameraFrames"] = [{"time": 2, "x": -10, "y": 15, "zoom": 1.5}]
+        scene["captions"] = [{"id": "caption1", "start": 0, "end": 3, "text": "Watch Masha"}]
+        scene["zones"] = [{"id": "zone1", "kind": "vision", "x": 40, "y": 45, "radius": 10, "label": "Vision"}]
+        scene["tokens"][0]["styleFrames"] = [{"time": 2, "scale": 1.5, "rotation": 20, "opacity": 0.5}]
         data = {"kind": "strategy-edit", "chapters": [], "scenes": [scene]}
         created = self.req("POST", "", payload={"title": "Keyframes", "data": data})[1]
         self.assertEqual(self.req("GET", f"/{created['id']}", "other")[1]["data"], data)
