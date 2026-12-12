@@ -39,6 +39,20 @@ class SlideshowTests(unittest.TestCase):
         entry = next(i for i in cal if i["source"] == "slideshow")
         self.assertEqual((entry["slideshow_id"], entry["date"], entry["time"]), (show["id"], "2026-10-20", "19:30"))
 
+    def test_strategy_edits_have_type_and_existing_visibility_rules(self):
+        data = {"kind": "strategy-edit", "chapters": [], "scenes": [{"id": "a", "type": "hero", "hero": "Masha"}]}
+        status, edit, _ = self.req("POST", "", payload={"title": "Masha plan", "data": data})
+        self.assertEqual(status, 201)
+        self.assertEqual(edit["kind"], "strategy-edit")
+        self.assertEqual(self.req("GET", "", "other")[1][0]["kind"], "strategy-edit")
+        self.assertEqual(self.req("GET", f"/{edit['id']}", "other")[1]["data"], data)
+        self.assertEqual(self.req("PATCH", f"/{edit['id']}", "other", {"title": "No"})[0], 403)
+        private = self.req("POST", "", payload={"title": "Private edit", "data": data, "visibility": "private"})[1]
+        self.assertEqual(self.req("GET", f"/{private['id']}", "admin")[0], 404)
+        self.assertEqual(self.req("DELETE", f"/{edit['id']}")[0], 204)
+        with self.factory() as db:
+            self.assertEqual(db.query(TrashItem).filter_by(kind="slideshow").count(), 1)
+
     def test_private_is_author_only_even_for_admin(self):
         show = self.req("POST", "", payload={"title": "My draft deck", "visibility": "private"})[1]
         for who in ("other", "admin"):

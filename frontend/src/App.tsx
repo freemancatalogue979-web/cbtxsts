@@ -31,6 +31,7 @@ const MapsPage = lazy(() => import("./pages/Maps").then((m) => ({ default: m.Map
 const NotificationsPage = lazy(() => import("./pages/Notifications").then((m) => ({ default: m.NotificationsPage })));
 const StrategyPage = lazy(() => import("./pages/Strategy").then((m) => ({ default: m.StrategyPage })));
 const EventsPage = lazy(() => import("./pages/Events").then((m) => ({ default: m.EventsPage })));
+const StrategyEditsPage = lazy(() => import("./pages/StrategyEdits").then((m) => ({ default: m.StrategyEditsPage })));
 const SlideshowsPage = lazy(() => import("./pages/Slideshows").then((m) => ({ default: m.SlideshowsPage })));
 const ArchivePage = lazy(() => import("./pages/Archive").then((m) => ({ default: m.ArchivePage })));
 const TrashPage = lazy(() => import("./pages/Trash").then((m) => ({ default: m.TrashPage })));
@@ -229,6 +230,9 @@ export default function App() {
       break;
     case "events":
       page = <EventsPage me={user} meta={meta} />;
+      break;
+    case "edits":
+      page = <StrategyEditsPage me={user} parts={rest} />;
       break;
     case "slides":
       page = <SlideshowsPage me={user} parts={rest} />;

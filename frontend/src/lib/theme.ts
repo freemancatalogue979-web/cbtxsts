@@ -28,7 +28,7 @@ export type AccentId = (typeof ACCENTS)[number]["id"];
 export type SectionId =
   | "dashboard" | "ai" | "utility" | "training" | "scrims" | "tournaments" | "esports" | "mlbb"
   | "reviews" | "heroes" | "intel" | "players" | "bans" | "drafts" | "maps"
-  | "strategy" | "archive" | "slides" | "events" | "notifications" | "trash" | "admin" | "login";
+  | "strategy" | "archive" | "slides" | "edits" | "events" | "notifications" | "trash" | "admin" | "login";
 
 export interface SectionTheme {
   accent: AccentId;
@@ -57,6 +57,7 @@ export const SECTION_THEMES: Record<SectionId, SectionTheme> = {
   maps: { accent: "emerald", spotlight: "grock", shelf: ["akai", "atlas", "khufra"] },
   strategy: { accent: "amber", spotlight: "esmeralda", shelf: ["yve", "novaria", "harith"] },
   archive: { accent: "fuchsia", spotlight: "kagura", shelf: ["selena", "lesley", "miya"] },
+  edits: { accent: "amber", spotlight: "masha", shelf: ["ling", "tigreal", "yve", "atlas"] },
   slides: { accent: "amber", spotlight: "luo-yi", shelf: ["lunox", "pharsa", "kadita", "aurora"] },
   events: { accent: "amber", spotlight: "diggie", shelf: ["angela", "harith", "chou", "tigreal"] },
   notifications: { accent: "crimson", spotlight: "angela", shelf: ["tigreal", "atlas", "khufra", "novaria"] },

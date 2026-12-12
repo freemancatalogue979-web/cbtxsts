@@ -224,7 +224,7 @@ function Editor({ id, me, onPlay }: { id: number; me: User; onPlay: (s: Slidesho
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
-    api.get<Slideshow>(`/slideshows/${id}`).then((s) => { setShow(s); setDeck(normalizeDeck(s.data)); }).catch(setErr);
+    api.get<Slideshow>(`/slideshows/${id}`).then((s) => { if (s.kind === "strategy-edit") { navigate("edits", s.id); return; } setShow(s); setDeck(normalizeDeck(s.data)); }).catch(setErr);
     api.get<Hero[]>("/heroes").then(setHeroes).catch(() => setHeroes([]));
   }, [id]);
   const canEdit = !!show?.can_edit;
