@@ -176,3 +176,33 @@ test('hero appearance frames animate independently and round-trip', () => {
   const bad = structuredClone(scene); bad.tokens[0].styleFrames[0].opacity = 2;
   assert.throws(() => edit.readProject(edit.exportProject('Bad look', [bad])));
 });
+
+test('appearance presets produce editable frames and preserve positions and outside frames', () => {
+  const original = { id: 'masha', hero: 'Masha', label: 'Masha', team: 'enemy', x: 30, y: 40, keyframes: [{ time: 2, x: 50, y: 60 }], styleFrames: [{ time: .5, scale: 1, rotation: 0, opacity: 1 }, { time: 2, scale: 2, rotation: 0, opacity: 1 }, { time: 6, scale: 1, rotation: 0, opacity: 1 }] };
+  const result = edit.appearancePreset(original, 'pulse', 1, 8);
+  assert.deepEqual(result.keyframes, original.keyframes);
+  assert.deepEqual(result.styleFrames.map((f) => f.time), [.5, 1, 1.8, 2.6, 6]);
+  assert.ok(result.styleFrames[2].scale > result.styleFrames[1].scale);
+  assert.equal(original.styleFrames.length, 3);
+  assert.equal(edit.appearancePreset(original, 'fade-in', 7.9, 8), original);
+  assert.equal(edit.appearancePreset(original, 'fade-in', 7.8, 8).styleFrames.at(-1).time, 8);
+  assert.match(page, /Replace appearance keyframes/);
+});
+
+test('text scenes and templates stay editable and survive portable backups', () => {
+  const scene = edit.newEditScene('text');
+  scene.body = 'Position first'; scene.textEffect = 'typewriter';
+  assert.equal(edit.revealedText('abcd', 1, 2), 'ab');
+  assert.equal(edit.revealedText('👋a', 1, 2), '👋');
+  assert.equal(edit.readProject(edit.exportProject('Lesson', [scene])).scenes[0].body, 'Position first');
+  const bad = structuredClone(scene); bad.textEffect = 'unknown';
+  assert.throws(() => edit.readProject(edit.exportProject('Bad', [bad])));
+  for (const kind of ['roadmap', 'rotation', 'draft']) {
+    const scenes = edit.templateScenes(kind);
+    assert.ok(scenes.length > 0);
+    assert.equal(edit.readProject(edit.exportProject('Example', scenes)).scenes.length, scenes.length);
+    assert.equal(new Set(scenes.map((s) => s.id)).size, scenes.length);
+  }
+  const rotation = edit.templateScenes('rotation');
+  assert.ok(rotation.some((s) => s.type === 'map' && s.tokens.some((t) => t.keyframes?.length)));
+});

@@ -1,6 +1,6 @@
 import { uid } from "./slides";
 
-export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
+export type EditSceneType = "roadmap" | "hero" | "map" | "draft" | "text";
 export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[]; styleFrames?: TokenStyleKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
@@ -10,10 +10,10 @@ export interface TokenStyleKeyframe { time: number; scale: number; rotation: num
 export interface CameraKeyframe { time: number; x: number; y: number; zoom: number }
 export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
-export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[]; zones?: TacticalZone[] }
+export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[]; zones?: TacticalZone[]; body?: string; textEffect?: "rise" | "fade" | "typewriter" }
 export interface StrategyEditData { kind: "strategy-edit"; chapters: []; scenes: EditScene[] }
 export function newEditScene(type: EditSceneType): EditScene {
-  return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
+  return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : type === "text" ? "Key lesson" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
 }
 export function copyScene(scene: EditScene): EditScene { return { ...structuredClone(scene), id: uid() }; }
 export function editData(scenes: EditScene[]): StrategyEditData { return { kind: "strategy-edit", chapters: [], scenes }; }
@@ -75,8 +75,10 @@ export function readProject(value: unknown): { title: string; scenes: EditScene[
   if (!obj(value) || value.format !== "9clover-strategy-edit" || value.version !== 1 || !text(value.title, 160) || !(value.title as string).trim() || !Array.isArray(value.scenes) || value.scenes.length < 1 || value.scenes.length > 80) return fail();
   const sceneIds = new Set<string>();
   for (const item of value.scenes) {
-    if (!obj(item) || !id(item.id) || sceneIds.has(item.id as string) || !["roadmap", "hero", "map", "draft"].includes(item.type as string) || !text(item.title, 160) || !text(item.narration, 1500) || !num(item.seconds, 3, 120) || !text(item.hero, 100) || !text(item.steps, 500) || !num(item.active, 0, 8) || !Array.isArray(item.tokens) || item.tokens.length > 20) return fail();
+    if (!obj(item) || !id(item.id) || sceneIds.has(item.id as string) || !["roadmap", "hero", "map", "draft", "text"].includes(item.type as string) || !text(item.title, 160) || !text(item.narration, 1500) || !num(item.seconds, 3, 120) || !text(item.hero, 100) || !text(item.steps, 500) || !num(item.active, 0, 8) || !Array.isArray(item.tokens) || item.tokens.length > 20) return fail();
     sceneIds.add(item.id as string);
+    if (item.body !== undefined && !text(item.body, 3000)) return fail();
+    if (item.textEffect !== undefined && !["rise", "fade", "typewriter"].includes(item.textEffect as string)) return fail();
     if (item.stepGroup !== undefined && !text(item.stepGroup, 160)) return fail();
     const tokenIds = new Set<string>();
     for (const t of item.tokens) {
@@ -170,4 +172,60 @@ export function setTokenStyleKeyframe(token: EditToken, seconds: number, style: 
   const clamp = (n: number, lo: number, hi: number, fallback: number) => Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
   const frame = { time, scale: clamp(style.scale, .3, 3, 1), rotation: clamp(style.rotation, -180, 180, 0), opacity: clamp(style.opacity, 0, 1, 1) };
   return { ...token, styleFrames: [...(token.styleFrames ?? []).filter((f) => Math.abs(f.time - time) > .001), frame].sort((a, b) => a.time - b.time) };
+}
+
+export type AppearancePreset = "fade-in" | "pulse" | "spin-in";
+/** Insert a short, editable set of appearance keyframes without touching position. */
+export function appearancePreset(token: EditToken, preset: AppearancePreset, start: number, duration: number): EditToken {
+  const startTick = Math.max(0, Math.round(start * 10));
+  const endTick = Math.min(Math.floor(duration * 10), startTick + 16);
+  if (endTick - startTick < 2) return token;
+  const from = startTick / 10, end = endTick / 10;
+  const middle = Math.round((startTick + endTick) / 2) / 10;
+  const base = tokenStyleAt(token, from);
+  let next: EditToken = { ...token, styleFrames: (token.styleFrames ?? []).filter((f) => f.time < from || f.time > end) };
+  if (preset === "fade-in") {
+    next = setTokenStyleKeyframe(next, from, { ...base, opacity: 0 });
+    next = setTokenStyleKeyframe(next, end, base);
+  } else if (preset === "pulse") {
+    next = setTokenStyleKeyframe(next, from, base);
+    next = setTokenStyleKeyframe(next, middle, { ...base, scale: Math.min(3, base.scale * 1.35) });
+    next = setTokenStyleKeyframe(next, end, base);
+  } else if (preset === "spin-in") {
+    next = setTokenStyleKeyframe(next, from, { ...base, scale: Math.max(.3, base.scale * .5), rotation: Math.max(-180, base.rotation - 90), opacity: 0 });
+    next = setTokenStyleKeyframe(next, end, base);
+  }
+  return next;
+}
+
+/** Pure text reveal used for seekable typewriter playback. */
+export function revealedText(text: string, time: number, duration = 2): string {
+  const chars = Array.from(text);
+  const ratio = Math.max(0, Math.min(1, (Number.isFinite(time) ? time : 0) / Math.max(.1, duration)));
+  return chars.slice(0, Math.floor(chars.length * ratio)).join("");
+}
+
+export type StudioTemplate = "roadmap" | "rotation" | "draft";
+/** Starter projects are editable examples, not game recommendations. */
+export function templateScenes(template: StudioTemplate): EditScene[] {
+  const road = newEditScene("roadmap");
+  if (template === "rotation") {
+    road.steps = "Starting positions\nRotation\nReview";
+    const map = newEditScene("map");
+    map.title = "Example rotation";
+    map.stepGroup = "Starting positions";
+    map.tokens = [{ id: uid(), hero: "Tigreal", label: "Our hero", team: "ours", x: 24, y: 75, keyframes: [{ time: 4, x: 50, y: 53 }] }, { id: uid(), hero: "Masha", label: "Enemy hero", team: "enemy", x: 72, y: 24 }];
+    const follow = copyScene(road); follow.active = 1; follow.stepGroup = "Rotation";
+    const lesson = newEditScene("text"); lesson.title = "What did we learn?"; lesson.body = "Replace this example with your team's plan."; lesson.stepGroup = "Review";
+    return [road, map, follow, lesson];
+  }
+  if (template === "draft") {
+    road.steps = "Draft\nHero spotlight\nGame plan";
+    const draft = newEditScene("draft"); draft.title = "Example draft"; draft.stepGroup = "Draft";
+    draft.draft = [{ id: uid(), hero: "Masha", side: "enemy", action: "ban" }, { id: uid(), hero: "Tigreal", side: "ours", action: "pick" }];
+    const spotlight = newEditScene("hero"); spotlight.title = "Hero spotlight"; spotlight.hero = "Tigreal"; spotlight.stepGroup = "Hero spotlight";
+    const map = newEditScene("map"); map.title = "Show the plan"; map.stepGroup = "Game plan";
+    return [road, draft, spotlight, map];
+  }
+  return [road];
 }

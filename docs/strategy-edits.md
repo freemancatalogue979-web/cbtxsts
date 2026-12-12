@@ -45,3 +45,9 @@ New edits default to a private draft. Select **Publish to team** in the editor w
 ## Hero appearance
 
 Select a hero marker or its position track. The **look** track lets you keyframe size, angle and opacity separately from position. Move the playhead and change a value to add an appearance keyframe; choose a diamond to jump back to it or remove it. Values interpolate over time. In the editor a fully transparent marker remains faintly visible so you can still select it; playback uses the actual opacity. Appearance frames beyond the scene duration remain saved but do not play until the duration is increased.
+
+## Templates, text scenes and presets
+
+When creating an edit, choose a roadmap starter, example rotation or example draft lesson. The examples are editable illustrations, not strategy recommendations. Add a **Text lesson** scene for longer teaching points; it supports rise, fade or typewriter entrances. Text scenes can be sought in the player. Device reduced-motion settings keep text fully visible.
+
+On a map, select a hero and choose Fade in, Pulse or Spin in from **Animation presets**. Apply at the playhead to create editable appearance keyframes over up to 1.6 seconds. The preset does not change position keyframes. If appearance keyframes already exist in that interval, the editor asks before replacing them; frames outside the interval remain intact. Use Undo if you change your mind.
