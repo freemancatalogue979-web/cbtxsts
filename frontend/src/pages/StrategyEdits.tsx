@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowDown, ArrowUp, CircleSlash2, Copy, Film, Map as MapIcon, Play, Plus, Route, Save, Shield, Sparkles, Swords, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, CircleSlash2, Copy, Download, Upload, Film, Map as MapIcon, Play, Plus, Route, Save, Shield, Sparkles, Swords, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { navigate } from "../lib/util";
 import type { Hero, User } from "../lib/types";
 import { type SlideshowSummary, uid } from "../lib/slides";
 import { heroArt, heroOfficial } from "../lib/mlbb";
-import { copyScene, editData, newEditScene, position, roadPath, arrowPath, roadmapNodes, roadmapSteps, tokenAt, setTokenKeyframe, removeTokenKeyframe, type DraftAction, type EditScene, type EditSceneType, type EditToken, type MapArrow, type RoadCurve, type RoadNode } from "../lib/strategyEdit";
+import { copyScene, editData, exportProject, readProject, newEditScene, position, roadPath, arrowPath, roadmapNodes, roadmapSteps, tokenAt, setTokenKeyframe, removeTokenKeyframe, type DraftAction, type EditScene, type EditSceneType, type EditToken, type MapArrow, type RoadCurve, type RoadNode } from "../lib/strategyEdit";
 import { HeroPickerModal } from "../components/HeroPicker";
 import { HeroImg } from "../components/HeroImg";
 import { ErrorNote, Spinner } from "../components/ui";
@@ -35,6 +35,17 @@ function EditLibrary() {
       navigate("edits", created.id);
     } catch (e) { setError(e); setBusy(false); }
   }
+  async function importProject(file: File | undefined) {
+    if (!file || busy) return;
+    if (!/\.json$/i.test(file.name) || file.size > 1_000_000) { setError(new Error("Choose a project .json file under 1 MB.")); return; }
+    setBusy(true); setError(null);
+    try {
+      const project = readProject(JSON.parse(await file.text()));
+      if (!confirm(`Import “${project.title}” with ${project.scenes.length} scenes as a private copy?`)) { setBusy(false); return; }
+      const created = await api.post<EditRecord>("/slideshows", { title: project.title, visibility: "private", data: editData(project.scenes) });
+      navigate("edits", created.id);
+    } catch (e) { setError(e instanceof SyntaxError ? new Error("This file is not valid JSON.") : e); setBusy(false); }
+  }
   async function duplicate(item: SlideshowSummary) {
     if (busy) return;
     setBusy(true); setError(null);
@@ -48,7 +59,7 @@ function EditLibrary() {
   return <div className="edits-page space-y-5">
     <div className="edits-hero"><div><span className="edits-kicker">The strategy studio</span><h1>Make the plan move.</h1><p>Turn your ideas into roadmaps, draft reveals and animated map plays for the team.</p></div><Film size={50} /></div>
     <div className="studio-feature-grid"><div><Route size={19} /><span><b>Build the journey</b><small>Shape routes and organise every step</small></span></div><div><Swords size={19} /><span><b>Stage the draft</b><small>Reveal picks and bans in sequence</small></span></div><div><MapIcon size={19} /><span><b>Animate the play</b><small>Move your heroes across the map</small></span></div></div>
-    <div className="card studio-create p-4 space-y-3"><h2 className="font-bold">Create an edit</h2><div className="flex flex-wrap gap-2">
+    <div className="card studio-create p-4 space-y-3"><div className="flex flex-wrap gap-2 items-center justify-between"><h2 className="font-bold">Create an edit</h2><label className="btn-ghost cursor-pointer"><Upload size={14} /> Import project<input type="file" className="sr-only" accept=".json,application/json" disabled={busy} onChange={(e) => { void importProject(e.target.files?.[0]); e.target.value = ""; }} /></label></div><div className="flex flex-wrap gap-2">
       <input className="input flex-1 min-w-[12rem]" aria-label="Edit title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give your edit a name" />
       <select className="input !w-auto" aria-label="Who can see this edit" value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="team">Whole team</option><option value="private">Only me</option></select>
       <button className="btn-primary" disabled={!title.trim() || busy} onClick={() => void create()}><Plus size={16} /> Create edit</button>
@@ -124,6 +135,7 @@ function EditEditor({ id }: { id: number }) {
     <div className="flex flex-wrap gap-2 items-center"><button className="btn-ghost" onClick={back}><ArrowLeft size={15} /> Studio</button>
       <input className="input flex-1 min-w-[10rem] font-bold" aria-label="Edit title" maxLength={160} value={title} disabled={!editable || saving} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
       {editable && <button className="btn-ghost" onClick={() => void save()} disabled={!dirty || saving || !title.trim()}><Save size={15} /> {saving ? "Saving…" : saveError ? "Retry save" : dirty ? "Save now" : "Saved"}</button>}
+      <button className="btn-ghost" onClick={() => { const file = new Blob([JSON.stringify(exportProject(title, scenes), null, 2)], { type: "application/json" }); const url = URL.createObjectURL(file); const a = document.createElement("a"); a.href = url; a.download = "strategy-edit.json"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }}><Download size={15} /> Export project</button>
       <button className="btn-ghost" onClick={() => { if (!navigator.clipboard) { setErr(new Error("Copy the link from your address bar instead.")); return; } void navigator.clipboard.writeText(window.location.href).catch(() => setErr(new Error("Could not copy the link. Copy it from the address bar instead."))); }}><Copy size={15} /> Copy link</button>
       <button className="btn-primary" disabled={!scenes.length} onClick={() => { enterFullscreen(); setPlaying(true); }}><Play size={15} /> Play edit</button>
     </div>

@@ -57,3 +57,42 @@ export function removeTokenKeyframe(token: EditToken, seconds: number): EditToke
 export function arrowPath(arrow: MapArrow): string {
   return roadPath({ x: arrow.x1, y: arrow.y1, curve: "straight" }, { x: arrow.x2, y: arrow.y2, curve: arrow.curve });
 }
+
+/** Portable project files are deliberately imported as private copies. */
+export function exportProject(title: string, scenes: EditScene[]) {
+  return { format: "9clover-strategy-edit", version: 1, title, scenes };
+}
+export function readProject(value: unknown): { title: string; scenes: EditScene[] } {
+  const fail = (): never => { throw new Error("Invalid or unsupported strategy project file."); };
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
+  const num = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const id = (v: unknown) => typeof v === "string" && /^[\w-]{1,80}$/.test(v);
+  if (!obj(value) || value.format !== "9clover-strategy-edit" || value.version !== 1 || !text(value.title, 160) || !(value.title as string).trim() || !Array.isArray(value.scenes) || value.scenes.length < 1 || value.scenes.length > 80) return fail();
+  const sceneIds = new Set<string>();
+  for (const item of value.scenes) {
+    if (!obj(item) || !id(item.id) || sceneIds.has(item.id as string) || !["roadmap", "hero", "map", "draft"].includes(item.type as string) || !text(item.title, 160) || !text(item.narration, 1500) || !num(item.seconds, 3, 120) || !text(item.hero, 100) || !text(item.steps, 500) || !num(item.active, 0, 8) || !Array.isArray(item.tokens) || item.tokens.length > 20) return fail();
+    sceneIds.add(item.id as string);
+    if (item.stepGroup !== undefined && !text(item.stepGroup, 160)) return fail();
+    const tokenIds = new Set<string>();
+    for (const t of item.tokens) {
+      if (!obj(t) || !id(t.id) || tokenIds.has(t.id as string) || !text(t.hero, 100) || !text(t.label, 30) || !["ours", "enemy"].includes(t.team as string) || !num(t.x, 0, 100) || !num(t.y, 0, 100)) return fail();
+      tokenIds.add(t.id as string);
+      if (t.keyframes !== undefined) {
+        if (!Array.isArray(t.keyframes) || t.keyframes.length > 1200) return fail();
+        const times = new Set<number>();
+        for (const f of t.keyframes) {
+          if (!obj(f) || !num(f.time, .1, 120) || !num(f.x, 0, 100) || !num(f.y, 0, 100) || times.has(f.time as number)) return fail();
+          times.add(f.time as number);
+        }
+      }
+    }
+    if (item.roadNodes !== undefined && (!Array.isArray(item.roadNodes) || item.roadNodes.length > 8 || item.roadNodes.some((n: unknown) => !obj(n) || !num(n.x, 0, 100) || !num(n.y, 0, 100) || !["straight", "up", "down"].includes(n.curve as string)))) return fail();
+    if (item.arrows !== undefined && (!Array.isArray(item.arrows) || item.arrows.length > 30 || item.arrows.some((a: unknown) => !obj(a) || !id(a.id) || !num(a.x1, 0, 100) || !num(a.y1, 0, 100) || !num(a.x2, 0, 100) || !num(a.y2, 0, 100) || !["straight", "up", "down"].includes(a.curve as string)))) return fail();
+    if (item.draft !== undefined && (!Array.isArray(item.draft) || item.draft.length > 20 || item.draft.some((a: unknown) => !obj(a) || !id(a.id) || !text(a.hero, 100) || !["ours", "enemy"].includes(a.side as string) || !["pick", "ban"].includes(a.action as string)))) return fail();
+  }
+  // Account conservatively for the backend's JSON escaping of non-ASCII text.
+  const serialized = JSON.stringify(value.scenes);
+  if (serialized.length + (serialized.match(/[^\x00-\x7f]/g)?.length ?? 0) * 5 > 1_300_000) throw new Error("This project is too large to import.");
+  return { title: value.title as string, scenes: value.scenes as EditScene[] };
+}

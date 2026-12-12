@@ -84,3 +84,17 @@ test('map arrows support straight and curved paths and persist', () => {
   assert.match(page, /Draw arrow/);
   assert.match(page, /onAddArrow/);
 });
+
+test('project files round-trip, keep marker identity and reject malformed data', () => {
+  const map = edit.newEditScene('map');
+  map.tokens = [{ id: 'hero-1', hero: 'Masha', label: 'Masha', team: 'enemy', x: 40, y: 50, keyframes: [{ time: 3, x: 70, y: 80 }] }];
+  map.arrows = [{ id: 'arrow-1', x1: 20, y1: 30, x2: 50, y2: 60, curve: 'up' }];
+  const project = edit.exportProject('My lesson', [map, edit.copyScene(map)]);
+  const loaded = edit.readProject(JSON.parse(JSON.stringify(project)));
+  assert.equal(loaded.scenes[1].tokens[0].id, 'hero-1');
+  assert.equal(loaded.scenes[0].tokens[0].keyframes[0].time, 3);
+  assert.throws(() => edit.readProject({ ...project, version: 999 }));
+  assert.throws(() => edit.readProject({ ...project, scenes: [{ ...map, type: 'unknown' }] }));
+  assert.throws(() => edit.readProject({ ...project, scenes: [{ ...map, tokens: [{ ...map.tokens[0], x: 999 }] }] }));
+  assert.throws(() => edit.readProject({ ...project, scenes: [map, map] }));
+});

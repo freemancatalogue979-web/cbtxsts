@@ -19,3 +19,7 @@ Add a **Map play** scene, place heroes on the supplied minimap, and drag them to
 To draw map annotations, select **Draw arrow**, choose straight or curved, then drag across empty map space. Choose **Move heroes** to move markers again; each arrow can be removed in the map tools. Older map scenes without keyframes continue to animate their markers between consecutive map scenes.
 
 Add narration text to a scene for captions. Viewers may turn on their device's built-in speech voice during playback; its availability depends on the browser. Use Play edit to present in full screen. This is an interactive in-app presentation; it does not export video. The scene list, roadmap and draft controls are editable by the author (and administrators for team edits), while other members can view and play team edits.
+
+## Backups and copies
+
+Use the duplicate button in the library to make a private copy of an existing team edit. In an open edit, **Export project** downloads a JSON backup of the current editor state, including unsaved changes. In the library, **Import project** validates an exported file and creates a new private copy after confirmation; it never overwrites an existing edit. The import limit is 1 MB. Project JSON files contain your lesson content, so share them only with people you trust.
