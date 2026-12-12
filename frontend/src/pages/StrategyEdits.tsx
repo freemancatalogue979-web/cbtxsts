@@ -301,6 +301,10 @@ function EditPlayer({ scenes, title, onExit }: { scenes: EditScene[]; title: str
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(true);
   const [voice, setVoice] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceURI, setVoiceURI] = useState("");
+  const [voiceRate, setVoiceRate] = useState(1);
+  const spoken = useRef("");
   const [elapsed, setElapsed] = useState(0);
   const scene = scenes[index];
   const duration = Math.max(3, Math.min(120, scene?.seconds ?? 8));
@@ -317,17 +321,33 @@ function EditPlayer({ scenes, title, onExit }: { scenes: EditScene[]; title: str
   }, [elapsed, duration, index, running, scenes.length]);
   useEffect(() => {
     if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    if (voice && running && scene?.narration) window.speechSynthesis.speak(new SpeechSynthesisUtterance(scene.narration));
-    return () => window.speechSynthesis.cancel();
-  }, [voice, running, scene]);
+    const synth = window.speechSynthesis;
+    const refresh = () => setVoices(synth.getVoices());
+    refresh(); synth.addEventListener("voiceschanged", refresh);
+    return () => { synth.removeEventListener("voiceschanged", refresh); synth.cancel(); };
+  }, []);
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    if (!voice || !scene?.narration) { synth.cancel(); spoken.current = ""; return; }
+    const key = JSON.stringify([scene.id, scene.narration, voiceURI, voiceRate]);
+    if (spoken.current !== key) {
+      synth.cancel(); spoken.current = "";
+      if (!running) return;
+      const utterance = new SpeechSynthesisUtterance(scene.narration);
+      const selected = voices.find((v) => v.voiceURI === voiceURI);
+      if (selected) utterance.voice = selected;
+      utterance.rate = voiceRate; synth.speak(utterance); spoken.current = key;
+    } else if (running) synth.resume();
+    else synth.pause();
+  }, [voice, running, scene, voiceURI, voiceRate, voices]);
   useEffect(() => { const previous = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = previous; }; }, []);
   const exit = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); onExit(); };
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return; if (e.key === "ArrowRight") { setElapsed(0); setIndex((i) => Math.min(scenes.length - 1, i + 1)); } else if (e.key === "ArrowLeft") { setElapsed(0); setIndex((i) => Math.max(0, i - 1)); } else if (e.key === " ") { e.preventDefault(); setRunning((v) => !v); } else if (e.key === "Escape" && !document.fullscreenElement) onExit(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onExit, scenes.length]);
   if (!scene) return null;
   return <div className="edit-player" role="dialog" aria-label={`Playing ${title}`} aria-modal="true"><div className="edit-player-canvas"><EditCanvas scene={scene} paused={!running} playbackTime={elapsed} time={scene.type === "map" && (scene.tokens.some((t) => (t.keyframes ?? []).length > 0 || (t.styleFrames ?? []).length > 0) || (scene.cameraFrames ?? []).length > 0) ? elapsed : undefined} />{scene.stepGroup && <div className="edit-player-step"><Route size={14} /> {scene.stepGroup}</div>}{captionsAt(scene, elapsed) && <div className="edit-player-caption">{captionsAt(scene, elapsed)}</div>}</div><div className="edit-player-bar">
-    <span className="edit-player-title">{title} · {index + 1}/{scenes.length}</span><button className="btn-ghost" disabled={index === 0} onClick={() => { setElapsed(0); setIndex(index - 1); }}>Previous</button><button className="btn-ghost" onClick={() => { if (!running && elapsed >= duration) { setElapsed(0); setIndex(0); } setRunning(!running); }}>{running ? "Pause" : "Play"}</button><button className="btn-ghost" disabled={index === scenes.length - 1} onClick={() => { setElapsed(0); setIndex(index + 1); }}>Next</button>
+    <span className="edit-player-title">{title} · {index + 1}/{scenes.length}</span><button className="btn-ghost" disabled={index === 0} onClick={() => { setElapsed(0); setIndex(index - 1); }}>Previous</button><button className="btn-ghost" onClick={() => { if (!running && elapsed >= duration) { spoken.current = ""; setElapsed(0); setIndex(0); } setRunning(!running); }}>{running ? "Pause" : "Play"}</button><button className="btn-ghost" disabled={index === scenes.length - 1} onClick={() => { setElapsed(0); setIndex(index + 1); }}>Next</button>
     {(scene.type === "map" || scene.type === "draft" || scene.type === "text") && <><label className="sr-only" htmlFor="player-scene-time">Seek scene</label><input id="player-scene-time" aria-label="Seek scene" type="range" min={0} max={duration} step={0.1} value={elapsed} onChange={(e) => { setRunning(false); setElapsed(Number(e.target.value)); }} /><span className="text-xs">{elapsed.toFixed(1)}s</span></>}
-    {"speechSynthesis" in window && <button className="btn-ghost" aria-pressed={voice} onClick={() => setVoice(!voice)}>{voice ? "Voice on" : "Voice off"}</button>}<button className="btn-ghost" onClick={exit}><X size={15} /> Close</button>
+    {"speechSynthesis" in window && <><button className="btn-ghost" aria-pressed={voice} onClick={() => setVoice(!voice)}>{voice ? "Voice on" : "Voice off"}</button>{voice && <><label className="sr-only" htmlFor="edit-player-voice">Device voice</label><select id="edit-player-voice" className="input edit-voice-select" value={voiceURI} onChange={(e) => setVoiceURI(e.target.value)}><option value="">Default device voice</option>{voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select><label className="edit-voice-rate">Speed <select className="input" value={voiceRate} onChange={(e) => setVoiceRate(Number(e.target.value))}><option value={0.75}>0.75×</option><option value={0.9}>0.9×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.3}>1.3×</option></select></label></>}</>}<button className="btn-ghost" onClick={exit}><X size={15} /> Close</button>
   </div></div>;
 }

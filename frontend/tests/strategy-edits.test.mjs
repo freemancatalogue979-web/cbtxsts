@@ -206,3 +206,12 @@ test('text scenes and templates stay editable and survive portable backups', () 
   const rotation = edit.templateScenes('rotation');
   assert.ok(rotation.some((s) => s.type === 'map' && s.tokens.some((t) => t.keyframes?.length)));
 });
+
+test('device voice controls expose a selection and pause or resume rather than silently restarting', () => {
+  assert.match(page, /voiceschanged/);
+  assert.match(page, /utterance\.voice = selected/);
+  assert.match(page, /utterance\.rate = voiceRate/);
+  assert.match(page, /synth\.pause\(\)/);
+  assert.match(page, /synth\.resume\(\)/);
+  assert.match(page, /synth\.cancel\(\)/);
+});

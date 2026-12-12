@@ -51,3 +51,7 @@ Select a hero marker or its position track. The **look** track lets you keyframe
 When creating an edit, choose a roadmap starter, example rotation or example draft lesson. The examples are editable illustrations, not strategy recommendations. Add a **Text lesson** scene for longer teaching points; it supports rise, fade or typewriter entrances. Text scenes can be sought in the player. Device reduced-motion settings keep text fully visible.
 
 On a map, select a hero and choose Fade in, Pulse or Spin in from **Animation presets**. Apply at the playhead to create editable appearance keyframes over up to 1.6 seconds. The preset does not change position keyframes. If appearance keyframes already exist in that interval, the editor asks before replacing them; frames outside the interval remain intact. Use Undo if you change your mind.
+
+## Device voice preview
+
+During playback, turn **Voice on** and optionally choose a device voice and speed. The available voices depend on the viewer's browser and operating system and may include network-backed voices. The narration field is spoken; timed captions are separate. Pausing and resuming pauses and resumes device speech, but seeking is not word-synchronized, and changing voice or speed restarts the current narration. This preview is not a generated audio file and is not included in a video export.
