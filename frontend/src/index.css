@@ -2303,3 +2303,52 @@ html[data-effects="calm"] .share-scroll { scroll-behavior: auto; }
 .edit-road-lit { animation: edit-road-draw 1.8s ease-out both; }
 @keyframes edit-road-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .edit-road-lit { animation: none; } }
+
+/* Strategy studio: cinematic route and draft workspace */
+.edits-page { --studio-gold: #f6c267; --studio-line: rgb(237 193 111 / .22); }
+.edits-hero { position: relative; min-height: 220px; background: radial-gradient(ellipse at 82% 30%, rgb(242 178 75 / .23), transparent 38%), linear-gradient(115deg, #171b2a 0%, #0c121f 65%, #171525); box-shadow: inset 0 1px rgb(255 255 255 / .06), 0 20px 55px rgb(0 0 0 / .18); }
+.edits-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .13; background-image: radial-gradient(#e4c27a 1px, transparent 1px); background-size: 12px 12px; mask-image: linear-gradient(90deg, transparent 25%, #000); }
+.edits-hero > div, .edits-hero > svg { position: relative; z-index: 1; }
+.edits-hero > svg { width: clamp(50px, 10vw, 120px); height: auto; filter: drop-shadow(0 0 25px #fbbf2477); stroke-width: 1; }
+.edits-hero h1 { max-width: 14ch; letter-spacing: -.04em; }
+.studio-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.studio-feature-grid > div { display: flex; gap: 12px; align-items: center; padding: 15px; min-width: 0; border: 1px solid var(--studio-line); border-radius: 14px; background: linear-gradient(145deg, #1c2030, #111723); }
+.studio-feature-grid svg { color: var(--studio-gold); flex: none; }
+.studio-feature-grid b, .studio-feature-grid small { display: block; }.studio-feature-grid b { font-size: 13px; }.studio-feature-grid small { color: #9da9bd; margin-top: 3px; }
+.studio-create { border-color: var(--studio-line); background: linear-gradient(135deg, #1c2030, #111723); }
+.edits-workspace > aside, .edits-workspace > fieldset { border: 1px solid var(--studio-line); background: linear-gradient(160deg, #1a2030, #111723); border-radius: 16px; box-shadow: 0 16px 40px #0003; }
+.edit-scene-row { border: 1px solid transparent; padding: 12px 10px; gap: 10px; }.edit-scene-row > span:first-child { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #a17c49; border-radius: 9px; flex: none; background: #151925; }.edit-scene-row small { color: #97a0b3; margin-top: 3px; }.edit-scene-row--active { border-color: #c29651; outline: none; }
+.edit-preview { box-shadow: 0 20px 55px #0007, 0 0 0 1px #eec77833; }
+.edit-road-stage { background: radial-gradient(ellipse at 52% 62%, #282532, #0d111d 56%, #080b14 100%); }
+.edit-road-copy { z-index: 2; top: 8%; }.edit-road-copy h2 { text-wrap: balance; }
+.edit-road-board { position: absolute; top: 27%; left: 6%; width: 88%; height: 60%; }
+.edit-road-board svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.road-track, .road-track-dash, .road-track-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.road-track { stroke: #454952; stroke-width: 12; }.road-track-dash { stroke: #94979d; stroke-width: 1; stroke-dasharray: 4 8; opacity: .65; }.road-track-glow { stroke: #f6c267; stroke-width: 3; filter: drop-shadow(0 0 6px #ffc556); stroke-dasharray: 100; animation: edit-road-draw 1.8s ease-out both; }
+.road-node { position: absolute; transform: translate(-50%, -50%); z-index: 3; display: flex; flex-direction: column; align-items: center; width: clamp(48px, 13cqw, 150px); color: #9c9ead; font-size: clamp(8px, 1.65cqw, 18px); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.road-node span { display: grid; place-items: center; width: clamp(26px, 5.5cqw, 62px); aspect-ratio: 1.4; border-radius: 50%; background: #121728; border: 1px solid #686d7b; font-style: italic; font-weight: 800; }
+.road-node b { margin-top: 6px; text-shadow: 0 2px 8px #000; }.road-node--active { color: #fff; }.road-node--active span { border: 2px solid #f6c267; box-shadow: 0 0 16px #f6c26788, inset 0 0 12px #f6c26722; }.road-node--editable { cursor: grab; touch-action: none; }.road-node--editable:active { cursor: grabbing; }
+.road-footer { position: absolute; bottom: 4%; left: 5%; color: #a6aab8; font-size: clamp(9px, 1.3cqw, 15px); }
+.edit-road-controls { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: #0a101b88; border: 1px solid #f6c26722; }
+.edit-draft-stage { position: relative; overflow: hidden; container-type: size; background: radial-gradient(ellipse at 50% -5%, #604129 0%, #171927 38%, #0a0e18 95%); color: white; }
+.edit-draft-stage::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(90deg, transparent 49.8%, #ffffff14 50%, transparent 50.2%), radial-gradient(#fff 1px, transparent 1px); background-size: 100% 100%, 12px 12px; opacity: .23; }
+.draft-heading { position: relative; z-index: 1; text-align: center; padding: 3cqh 4cqw 1cqh; }.draft-heading h2 { font-size: clamp(16px, 4.5cqw, 56px); line-height: 1.1; font-weight: 800; }.draft-heading p { color: #a8afbf; font-size: clamp(9px, 1.5cqw, 16px); }
+.draft-teams { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2cqw; margin: 2cqh 4cqw; height: 68%; }
+.draft-side { min-width: 0; padding: 1.2cqw; border-radius: 1.2cqw; background: linear-gradient(155deg, #19364b99, #111827bb); border: 1px solid #62cce044; overflow-y: auto; scrollbar-width: thin; }.draft-side--enemy { background: linear-gradient(155deg, #4a243499, #17121fbb); border-color: #fb718544; }
+.draft-side-label { display: flex; align-items: center; gap: 6px; color: #7eddf1; font-size: clamp(9px, 1.6cqw, 17px); font-weight: 800; margin-bottom: 1cqh; }.draft-side--enemy .draft-side-label { color: #ffa0b0; }
+.draft-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6cqw; }
+.draft-card { position: relative; overflow: hidden; border: 1px solid #ffffff40; border-radius: .6cqw; aspect-ratio: 2 / 3; background: #151d2b; animation: draft-arrive .65s cubic-bezier(.2,.7,.2,1) both; }
+.draft-card > img { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }.draft-card--ban > img { filter: grayscale(.8) brightness(.65); }
+.draft-card-label { position: absolute; inset: auto 0 0; display: grid; gap: 1px; padding: 25% 4% 5%; background: linear-gradient(transparent, #080a12ed 45%); font-size: clamp(7px, 1cqw, 12px); line-height: 1.1; overflow-wrap: anywhere; }.draft-card-label span { color: #f6c267; display: flex; gap: 2px; align-items: center; }.draft-card-label svg { width: 1em; height: 1em; }
+.draft-card-order { position: absolute; top: 3px; right: 3px; background: #0c1020d9; border-radius: 4px; padding: 1px 3px; font-size: clamp(7px, .9cqw, 11px); }
+.draft-empty { position: absolute; bottom: 15%; left: 0; right: 0; text-align: center; color: #acb5c7; font-size: clamp(10px, 1.5cqw, 15px); }
+@keyframes draft-arrive { from { opacity: 0; transform: translateY(15px) scale(.88); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+.edit-draft-action { display: flex; align-items: center; gap: 6px; padding: 7px; border-radius: 9px; font-size: 11px; background: #0b1220; }.edit-draft-action button { color: #bdc8da; }.edit-draft-action button:disabled { opacity: .25; }.edit-draft-action__number { color: #f6c267; }
+.edit-player-step { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid #f6c26777; border-radius: 100px; background: #0b101de8; color: #f6c267; font-size: 12px; }
+@media (max-width: 650px) { .studio-feature-grid { grid-template-columns: 1fr; }.studio-feature-grid > div { padding: 10px 12px; }.edits-hero { min-height: 170px; }.draft-card-label { font-size: 8px; }.draft-side-label svg { width: 11px; }.road-node b { font-size: 9px; } }
+@media (prefers-reduced-motion: reduce) { .road-track-glow, .draft-card { animation: none; } }
+.edit-draft-stage--paused .draft-card { animation-play-state: paused; }
+.edits-card { position: relative; isolation: isolate; overflow: hidden; min-height: 140px; transition: transform .2s ease, border-color .2s ease; }
+.edits-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #151a29 35%, #151a29b0 70%, #151a2977), url('/heroes/gusion.webp') right 24% / auto 130% no-repeat; opacity: .68; }
+.edits-card:hover { border-color: #eac27688; transform: translateY(-2px); }
+.road-node b { position: absolute; top: 100%; left: 0; width: 100%; }

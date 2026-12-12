@@ -1,20 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Copy, Film, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, CircleSlash2, Copy, Film, Map as MapIcon, Play, Plus, Route, Save, Shield, Sparkles, Swords, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { navigate } from "../lib/util";
 import type { Hero, User } from "../lib/types";
 import { type SlideshowSummary, uid } from "../lib/slides";
 import { heroArt, heroOfficial } from "../lib/mlbb";
-import { slideshowSplash } from "../lib/slideshowSplash";
-import { copyScene, editData, newEditScene, position, type EditScene, type EditSceneType, type EditToken } from "../lib/strategyEdit";
+import { copyScene, editData, newEditScene, position, roadPath, roadmapNodes, roadmapSteps, type DraftAction, type EditScene, type EditSceneType, type EditToken, type RoadNode } from "../lib/strategyEdit";
 import { HeroPickerModal } from "../components/HeroPicker";
 import { HeroImg } from "../components/HeroImg";
 import { ErrorNote, Spinner } from "../components/ui";
 import { enterFullscreen } from "../components/SlideshowPlayer";
 
 type EditRecord = SlideshowSummary & { data: { kind?: string; scenes?: EditScene[] } };
-const kinds: { id: EditSceneType; label: string }[] = [{ id: "roadmap", label: "Roadmap" }, { id: "hero", label: "Hero reveal" }, { id: "map", label: "Map play" }];
+const kinds: { id: EditSceneType; label: string }[] = [{ id: "roadmap", label: "Roadmap" }, { id: "hero", label: "Hero reveal" }, { id: "map", label: "Map play" }, { id: "draft", label: "Draft sequence" }];
 
 export function StrategyEditsPage({ parts }: { me: User; parts: string[] }) {
   const id = Number(parts[0]);
@@ -41,8 +40,9 @@ function EditLibrary() {
     try { await api.del(`/slideshows/${item.id}`); await load(); } catch (e) { setError(e); }
   }
   return <div className="edits-page space-y-5">
-    <div className="edits-hero"><div><span className="edits-kicker">The strategy studio</span><h1>Make the plan move.</h1><p>Turn your ideas into roadmaps, hero reveals and animated map plays for the team.</p></div><Film size={50} /></div>
-    <div className="card p-4 space-y-3"><h2 className="font-bold">Create an edit</h2><div className="flex flex-wrap gap-2">
+    <div className="edits-hero"><div><span className="edits-kicker">The strategy studio</span><h1>Make the plan move.</h1><p>Turn your ideas into roadmaps, draft reveals and animated map plays for the team.</p></div><Film size={50} /></div>
+    <div className="studio-feature-grid"><div><Route size={19} /><span><b>Build the journey</b><small>Shape routes and organise every step</small></span></div><div><Swords size={19} /><span><b>Stage the draft</b><small>Reveal picks and bans in sequence</small></span></div><div><MapIcon size={19} /><span><b>Animate the play</b><small>Move your heroes across the map</small></span></div></div>
+    <div className="card studio-create p-4 space-y-3"><h2 className="font-bold">Create an edit</h2><div className="flex flex-wrap gap-2">
       <input className="input flex-1 min-w-[12rem]" aria-label="Edit title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give your edit a name" />
       <select className="input !w-auto" aria-label="Who can see this edit" value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="team">Whole team</option><option value="private">Only me</option></select>
       <button className="btn-primary" disabled={!title.trim() || busy} onClick={() => void create()}><Plus size={16} /> Create edit</button>
@@ -65,6 +65,9 @@ function EditEditor({ id }: { id: number }) {
   const [playing, setPlaying] = useState(false);
   const [side, setSide] = useState<"ours" | "enemy">("ours");
   const [tokenHero, setTokenHero] = useState<number | "">("");
+  const [draftHero, setDraftHero] = useState<number | "">("");
+  const [draftSide, setDraftSide] = useState<"ours" | "enemy">("enemy");
+  const [draftAction, setDraftAction] = useState<"pick" | "ban">("ban");
   useEffect(() => {
     api.get<EditRecord>(`/slideshows/${id}`).then((r) => {
       if (r.data.kind !== "strategy-edit" || !Array.isArray(r.data.scenes)) throw new Error("This is not a strategy edit.");
@@ -75,7 +78,7 @@ function EditEditor({ id }: { id: number }) {
   useEffect(() => { const onUnload = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; window.addEventListener("beforeunload", onUnload); return () => window.removeEventListener("beforeunload", onUnload); }, [dirty]);
   const scene = scenes[selected];
   function update(patch: Partial<EditScene>) { setScenes((all) => all.map((s, i) => i === selected ? { ...s, ...patch } : s)); setDirty(true); }
-  function add(type: EditSceneType) { if (scenes.length >= 80) return; setScenes((all) => [...all, newEditScene(type)]); setSelected(scenes.length); setDirty(true); }
+  function add(type: EditSceneType) { if (scenes.length >= 80) return; const next = newEditScene(type); next.stepGroup = scene?.stepGroup || (scene?.type === "roadmap" ? roadmapSteps(scene)[scene.active] : "") || ""; setScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }
   function duplicate() { if (!scene || scenes.length >= 80) return; setScenes((all) => [...all.slice(0, selected + 1), copyScene(scene), ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }
   function move(dir: number) { const target = selected + dir; if (target < 0 || target >= scenes.length) return; const next = [...scenes]; [next[selected], next[target]] = [next[target], next[selected]]; setScenes(next); setSelected(target); setDirty(true); }
   async function save() {
@@ -89,6 +92,8 @@ function EditEditor({ id }: { id: number }) {
   const editable = record.can_edit;
   const chosenHero = heroes.find((h) => h.id === tokenHero);
   const heroId = heroes.find((h) => h.name === scene?.hero)?.id ?? "";
+  const roadmap = scenes.find((s) => s.type === "roadmap");
+  const stepOptions = roadmap ? roadmapSteps(roadmap) : [];
   return <div className="edits-page space-y-4">
     <div className="flex flex-wrap gap-2 items-center"><button className="btn-ghost" onClick={back}><ArrowLeft size={15} /> Studio</button>
       <input className="input flex-1 min-w-[10rem] font-bold" aria-label="Edit title" maxLength={160} value={title} disabled={!editable || saving} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
@@ -99,18 +104,24 @@ function EditEditor({ id }: { id: number }) {
     {err != null && <ErrorNote error={err} />}
     <p className="text-xs text-mute">{editable ? "Save changes before leaving or sharing." : "View only · the creator controls edits."} Team members can open this edit from Strategy edits.</p>
     <div className="edits-workspace">
-      <aside className="card p-3 space-y-2"><h2 className="font-bold">Scenes</h2>{scenes.map((s, i) => <button key={s.id} className={`edit-scene-row ${i === selected ? "edit-scene-row--active" : ""}`} onClick={() => setSelected(i)}><span>{String(i + 1).padStart(2, "0")}</span><span className="min-w-0 truncate">{s.title || kinds.find((k) => k.id === s.type)?.label}</span></button>)}
+      <aside className="card p-3 space-y-2"><h2 className="font-bold">Scenes</h2>{scenes.map((s, i) => <button key={s.id} className={`edit-scene-row ${i === selected ? "edit-scene-row--active" : ""}`} onClick={() => setSelected(i)}><span>{String(i + 1).padStart(2, "0")}</span><span className="min-w-0"><strong className="block truncate">{s.title || kinds.find((k) => k.id === s.type)?.label}</strong><small className="block truncate">{s.stepGroup || kinds.find((k) => k.id === s.type)?.label}</small></span></button>)}
         {editable && <><p className="text-xs text-faint pt-2">Add a scene</p><div className="grid gap-1">{kinds.map((k) => <button key={k.id} className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={() => add(k.id)}><Plus size={13} /> {k.label}</button>)}</div></>}
       </aside>
-      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving} onTokens={(tokens) => update({ tokens })} /></div>
+      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving} onTokens={(tokens) => update({ tokens })} onRoadNodes={(roadNodes) => update({ roadNodes })} /></div>
         {editable && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={saving || selected === 0} onClick={() => move(-1)}>Move up</button><button className="btn-ghost" disabled={saving || selected === scenes.length - 1} onClick={() => move(1)}>Move down</button><button className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={duplicate}><Copy size={14} /> Duplicate scene</button><button className="btn-ghost" disabled={saving || scenes.length <= 1} onClick={() => { if (confirm("Delete this scene?")) { setScenes(scenes.filter((_, i) => i !== selected)); setSelected(Math.max(0, selected - 1)); setDirty(true); } }}><Trash2 size={14} /> Delete scene</button></div>}
         {scene.type === "map" && <p className="text-xs text-mute">Drag the hero markers. Duplicate this map scene, move the same markers, then play: they animate to their new positions. Use the arrow keys when a marker is focused for precise movement.</p>}
       </main>}
       {scene && <fieldset disabled={!editable || saving} className="card p-3 space-y-3 min-w-0"><h2 className="font-bold">Scene details</h2>
+        {scene.type !== "roadmap" && <label className="edit-label">Roadmap step<select className="input" value={scene.stepGroup ?? ""} onChange={(e) => update({ stepGroup: e.target.value })}><option value="">No step</option>{scene.stepGroup && !stepOptions.includes(scene.stepGroup) && <option value={scene.stepGroup}>{scene.stepGroup} (not in roadmap)</option>}{stepOptions.map((step, i) => <option key={i} value={step}>{i + 1}. {step}</option>)}</select><small>Scenes play in the order on the left. Add several scenes to the same step.</small></label>}
         <label className="edit-label">Title<input className="input" maxLength={160} value={scene.title} onChange={(e) => update({ title: e.target.value })} /></label>
         <label className="edit-label">Narration<textarea className="input min-h-[90px]" maxLength={1500} value={scene.narration} onChange={(e) => update({ narration: e.target.value })} placeholder="What should the team hear?" /></label>
         <label className="edit-label">Seconds on screen<input className="input" type="number" min={3} max={120} value={scene.seconds} onChange={(e) => update({ seconds: Math.max(3, Math.min(120, Number(e.target.value) || 3)) })} /></label>
         {scene.type === "roadmap" && <><label className="edit-label">Roadmap steps, one per line<textarea className="input min-h-[100px]" maxLength={500} value={scene.steps} onChange={(e) => update({ steps: e.target.value })} /></label><label className="edit-label">Current step<input className="input" type="number" min={1} max={Math.max(1, scene.steps.split("\n").filter(Boolean).length)} value={scene.active + 1} onChange={(e) => update({ active: Math.max(0, Math.min(scene.steps.split("\n").filter(Boolean).length - 1, (Number(e.target.value) || 1) - 1)) })} /></label></>}
+        {scene.type === "roadmap" && <div className="edit-road-controls">{scene.steps.split("\n").filter((s) => s.trim()).length > 8 && <p role="alert" className="text-amber text-xs">Only the first eight steps appear. Remove extra lines to include them in a different roadmap scene.</p>}<p className="text-xs text-mute">Drag the numbered points on the preview. Choose how each line enters its point.</p>{roadmapNodes(scene).map((node, i) => i > 0 && <label className="edit-label" key={i}>Line to step {i + 1}<select className="input" value={node.curve} onChange={(e) => { const nodes = roadmapNodes(scene); nodes[i] = { ...nodes[i], curve: e.target.value as RoadNode["curve"] }; update({ roadNodes: nodes }); }}><option value="straight">Straight</option><option value="up">Curve up</option><option value="down">Curve down</option></select></label>)}
+          <button type="button" className="btn-ghost w-full" disabled={scenes.length >= 80 || scene.active >= roadmapSteps(scene).length - 1} onClick={() => { const next = copyScene(scene); next.active = scene.active + 1; next.stepGroup = roadmapSteps(scene)[next.active] || ""; setScenes((all) => [...all.slice(0, selected + 1), next, ...all.slice(selected + 1)]); setSelected(selected + 1); setDirty(true); }}><Route size={14} /> Add next step scene</button></div>}
+        {scene.type === "draft" && <div className="space-y-2"><p className="text-xs text-mute">Add actions in the order they happen. They appear one by one during playback.</p><div className="edit-label">Choose a hero<HeroPickerModal heroes={heroes} value={draftHero} onChange={setDraftHero} /></div><div className="grid grid-cols-2 gap-2"><label className="edit-label">Side<select className="input" value={draftSide} onChange={(e) => setDraftSide(e.target.value === "enemy" ? "enemy" : "ours")}><option value="ours">Our team</option><option value="enemy">Enemy</option></select></label><label className="edit-label">Action<select className="input" value={draftAction} onChange={(e) => setDraftAction(e.target.value === "ban" ? "ban" : "pick")}><option value="pick">Pick</option><option value="ban">Ban</option></select></label></div><button type="button" className="btn-ghost w-full" disabled={!draftHero || (scene.draft ?? []).length >= 20} onClick={() => { const hero = heroes.find((h) => h.id === draftHero); if (hero) { update({ draft: [...(scene.draft ?? []), { id: uid(), hero: hero.name, side: draftSide, action: draftAction }] }); setDraftHero(""); } }}><Plus size={14} /> Add draft action</button>
+          {(scene.draft ?? []).map((a, i, list) => <div key={a.id} className="edit-draft-action"><span className="edit-draft-action__number">{i + 1}</span><HeroImg name={a.hero} size={30} /><span className="min-w-0 flex-1 truncate">{a.side === "ours" ? "Our" : "Enemy"} {a.action} · {a.hero}</span><button type="button" disabled={i === 0} aria-label="Move action up" onClick={() => { const next = [...list]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; update({ draft: next }); }}><ArrowUp size={14} /></button><button type="button" disabled={i === list.length - 1} aria-label="Move action down" onClick={() => { const next = [...list]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; update({ draft: next }); }}><ArrowDown size={14} /></button><button type="button" aria-label={`Remove ${a.hero}`} onClick={() => update({ draft: list.filter((x) => x.id !== a.id) })}><X size={14} /></button></div>)}
+        </div>}
         {scene.type === "hero" && <div className="edit-label">Choose the hero<HeroPickerModal heroes={heroes} value={heroId} onChange={(v) => update({ hero: heroes.find((h) => h.id === v)?.name ?? "" })} /></div>}
         {scene.type === "map" && <div className="space-y-2"><div className="edit-label">Add a hero<HeroPickerModal heroes={heroes} value={tokenHero} onChange={setTokenHero} /></div><label className="edit-label">Side<select className="input" value={side} onChange={(e) => setSide(e.target.value === "enemy" ? "enemy" : "ours")}><option value="ours">Our team</option><option value="enemy">Enemy team</option></select></label>
           <button className="btn-ghost w-full" disabled={!chosenHero || scene.tokens.length >= 20} onClick={() => { if (chosenHero) { update({ tokens: [...scene.tokens, { id: uid(), hero: chosenHero.name, label: chosenHero.name, team: side, x: 50, y: 50 }] }); setTokenHero(""); } }}><Plus size={14} /> Place hero</button>
@@ -123,11 +134,11 @@ function EditEditor({ id }: { id: number }) {
 }
 
 function RevealArt({ name }: { name: string }) {
-  const sources = [slideshowSplash(name), heroArt(name), heroOfficial(name, "smallmap")].filter(Boolean);
+  const sources = [heroArt(name), heroOfficial(name, "smallmap")].filter(Boolean);
   const [index, setIndex] = useState(0);
   return sources[index] ? <img key={name} className="edit-reveal-art" src={sources[index]} alt="" onError={() => setIndex((i) => i + 1)} /> : null;
 }
-function EditCanvas({ scene, editable = false, onTokens }: { scene: EditScene; editable?: boolean; onTokens?: (tokens: EditToken[]) => void }) {
+function EditCanvas({ scene, editable = false, onTokens, onRoadNodes, paused = false }: { scene: EditScene; editable?: boolean; onTokens?: (tokens: EditToken[]) => void; onRoadNodes?: (nodes: RoadNode[]) => void; paused?: boolean }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const moveToken = (id: string, x: number, y: number) => onTokens?.(scene.tokens.map((t) => t.id === id ? { ...t, x: position(x), y: position(y) } : t));
   const drag = (e: PointerEvent<HTMLButtonElement>, token: EditToken) => {
@@ -143,10 +154,37 @@ function EditCanvas({ scene, editable = false, onTokens }: { scene: EditScene; e
       <HeroImg name={t.hero} size={42} /><span>{t.label || t.hero}</span></button>)}
   </div></div>;
   if (scene.type === "hero") return <div className="edit-hero-stage" key={scene.id}><div className="edit-hero-glow" />{scene.hero && <RevealArt key={scene.hero} name={scene.hero} />}<div className="edit-hero-copy"><span className="edits-kicker">Hero spotlight</span><h2>{scene.title || scene.hero || "Choose a hero"}</h2>{scene.hero && <p>{scene.hero}</p>}</div></div>;
-  const steps = scene.steps.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 8);
-  const active = Math.min(Math.max(0, scene.active), Math.max(0, steps.length - 1));
-  return <div className="edit-road-stage" key={scene.id}><div className="edit-road-copy"><span className="edits-kicker">The game plan</span><h2>{scene.title || "Our roadmap"}</h2></div><div className="edit-road"><svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path d="M 20 70 C 210 10 270 115 480 68 S 750 15 980 65" className="edit-road-base" /><path d="M 20 70 C 210 10 270 115 480 68 S 750 15 980 65" className="edit-road-lit" pathLength="100" style={{ strokeDasharray: `${steps.length < 2 ? 100 : (active / (steps.length - 1)) * 100} 100` }} /></svg><div className="edit-road-steps">{steps.map((step, i) => <div className={`edit-road-step ${i <= active ? "edit-road-step--active" : ""}`} key={i}><span>{String(i + 1).padStart(2, "0")}</span><b>{step}</b></div>)}</div></div></div>;
+  if (scene.type === "draft") return <DraftCanvas scene={scene} paused={paused} />;
+  return <RoadCanvas scene={scene} editable={editable} onChange={onRoadNodes} />;
 }
+
+function RoadCanvas({ scene, editable, onChange }: { scene: EditScene; editable: boolean; onChange?: (nodes: RoadNode[]) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const steps = roadmapSteps(scene), nodes = roadmapNodes(scene);
+  const active = Math.min(Math.max(0, scene.active), Math.max(0, steps.length - 1));
+  function move(index: number, x: number, y: number) { const next = [...nodes]; next[index] = { ...next[index], x: position(x), y: position(y) }; onChange?.(next); }
+  return <div className="edit-road-stage"><div className="edit-road-copy"><span className="edits-kicker">The game plan · {String(active + 1).padStart(2, "0")}</span><h2>{scene.title || "Our roadmap"}</h2></div>
+    <div className="edit-road-board" ref={ref}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{nodes.slice(1).map((n, i) => <g key={i}><path d={roadPath(nodes[i], n)} className="road-track" vectorEffect="non-scaling-stroke" /><path d={roadPath(nodes[i], n)} className="road-track-dash" vectorEffect="non-scaling-stroke" />{i < active && <path d={roadPath(nodes[i], n)} className="road-track-glow" vectorEffect="non-scaling-stroke" pathLength="100" />}</g>)}</svg>
+      {nodes.map((node, i) => <button type="button" key={i} className={`road-node ${i <= active ? "road-node--active" : ""} ${editable ? "road-node--editable" : ""}`} style={{ left: `${node.x}%`, top: `${node.y}%` }} aria-label={`Step ${i + 1}: ${steps[i]}${editable ? ", drag or use arrow keys" : ""}`}
+        onPointerDown={(e) => { if (editable) { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); } }} onPointerMove={(e) => { if (!editable || !e.currentTarget.hasPointerCapture(e.pointerId)) return; const r = ref.current?.getBoundingClientRect(); if (r?.width && r.height) move(i, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100); }}
+        onKeyDown={(e) => { if (!editable) return; const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; const d = dirs[e.key]; if (d) { e.preventDefault(); move(i, node.x + d[0], node.y + d[1]); } }}><span>{String(i + 1).padStart(2, "0")}</span><b>{steps[i]}</b></button>)}
+    </div><p className="road-footer">{editable ? "Drag points to design your route" : `Step ${active + 1} of ${steps.length}`}</p>
+  </div>;
+}
+
+function DraftPortrait({ action }: { action: DraftAction }) {
+  const [failed, setFailed] = useState(false);
+  return action.action === "ban" ? <HeroImg name={action.hero} size={48} /> : <img src={failed ? heroOfficial(action.hero, "smallmap") : heroArt(action.hero)} alt="" onError={() => setFailed(true)} />;
+}
+function DraftCanvas({ scene, paused }: { scene: EditScene; paused: boolean }) {
+  const actions = scene.draft ?? [];
+  return <div className={`edit-draft-stage ${paused ? "edit-draft-stage--paused" : ""}`} key={scene.id}><div className="draft-heading"><span className="edits-kicker">The draft room</span><h2>{scene.title || "The draft"}</h2><p>Every choice shapes the next move.</p></div>
+    <div className="draft-teams">{(["ours", "enemy"] as const).map((side) => <section className={`draft-side draft-side--${side}`} key={side}><div className="draft-side-label">{side === "ours" ? <Shield size={16} /> : <Swords size={16} />} {side === "ours" ? "Our team" : "Enemy team"}</div><div className="draft-cards">{actions.map((a, i) => a.side === side && <div key={a.id} className={`draft-card draft-card--${a.action}`} style={{ animationDelay: `${0.3 + i * Math.min(.8, Math.max(.1, scene.seconds * .65 / Math.max(actions.length, 1)))}s` }}><DraftPortrait action={a} /><div className="draft-card-label"><span>{a.action === "ban" ? <CircleSlash2 size={12} /> : <Sparkles size={12} />} {a.action}</span><b>{a.hero}</b></div><span className="draft-card-order">{String(i + 1).padStart(2, "0")}</span></div>)}</div></section>)}</div>
+    {!actions.length && <div className="draft-empty">Add picks and bans to build the sequence.</div>}
+  </div>;
+}
+
 function EditPlayer({ scenes, title, onExit }: { scenes: EditScene[]; title: string; onExit: () => void }) {
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(true);
@@ -163,7 +201,7 @@ function EditPlayer({ scenes, title, onExit }: { scenes: EditScene[]; title: str
   const exit = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); onExit(); };
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "ArrowRight") setIndex((i) => Math.min(scenes.length - 1, i + 1)); else if (e.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1)); else if (e.key === " ") { e.preventDefault(); setRunning((v) => !v); } else if (e.key === "Escape" && !document.fullscreenElement) onExit(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onExit, scenes.length]);
   if (!scene) return null;
-  return <div className="edit-player" role="dialog" aria-label={`Playing ${title}`} aria-modal="true"><div className="edit-player-canvas"><EditCanvas scene={scene} />{scene.narration && <div className="edit-player-caption">{scene.narration}</div>}</div><div className="edit-player-bar">
+  return <div className="edit-player" role="dialog" aria-label={`Playing ${title}`} aria-modal="true"><div className="edit-player-canvas"><EditCanvas scene={scene} paused={!running} />{scene.stepGroup && <div className="edit-player-step"><Route size={14} /> {scene.stepGroup}</div>}{scene.narration && <div className="edit-player-caption">{scene.narration}</div>}</div><div className="edit-player-bar">
     <span className="edit-player-title">{title} · {index + 1}/{scenes.length}</span><button className="btn-ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</button><button className="btn-ghost" onClick={() => setRunning(!running)}>{running ? "Pause" : "Play"}</button><button className="btn-ghost" disabled={index === scenes.length - 1} onClick={() => setIndex(index + 1)}>Next</button>
     {"speechSynthesis" in window && <button className="btn-ghost" aria-pressed={voice} onClick={() => setVoice(!voice)}>{voice ? "Voice on" : "Voice off"}</button>}<button className="btn-ghost" onClick={exit}><X size={15} /> Close</button>
   </div></div>;

@@ -26,3 +26,32 @@ test('studio uses the supplied map, saved team storage, playback and device voic
   assert.match(page, /record\.can_edit/);
   assert.match(page, /createPortal/);
 });
+
+test('roadmap points support straight and curved paths and remain compatible with older scenes', () => {
+  const old = edit.newEditScene('roadmap');
+  delete old.roadNodes;
+  const nodes = edit.roadmapNodes(old);
+  assert.equal(nodes.length, 4);
+  assert.match(edit.roadPath(nodes[0], nodes[1]), / L /);
+  nodes[1].curve = 'up';
+  assert.match(edit.roadPath(nodes[0], nodes[1]), / Q /);
+  old.roadNodes = nodes;
+  const copied = edit.copyScene(old);
+  copied.roadNodes[0].x = 90;
+  assert.notEqual(copied.roadNodes[0].x, old.roadNodes[0].x);
+});
+
+test('draft actions and step assignments persist through duplication and storage', () => {
+  const scene = edit.newEditScene('draft');
+  scene.stepGroup = 'Draft';
+  scene.draft.push({ id: 'ban-1', hero: 'Masha', action: 'ban', side: 'enemy' });
+  const copied = edit.copyScene(scene);
+  assert.equal(edit.editData([copied]).scenes[0].stepGroup, 'Draft');
+  assert.equal(copied.draft[0].hero, 'Masha');
+  copied.draft[0].hero = 'Layla';
+  assert.equal(scene.draft[0].hero, 'Masha');
+  assert.match(page, /Add draft action/);
+  assert.match(page, /Add next step scene/);
+  assert.match(page, /roadPath\(nodes\[i\], n\)/);
+  assert.doesNotMatch(page, /slideshowSplash/);
+});
