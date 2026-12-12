@@ -27,3 +27,9 @@ Use the duplicate button in the library to make a private copy of an existing te
 ## Camera motion
 
 Map scenes have a camera track above the hero tracks. Move the playhead, then change Zoom, Horizontal or Vertical to set a camera keyframe at that time. Set another keyframe later in the scene; preview or scrub to see the camera interpolate. Click a diamond to jump to a camera keyframe, and use Remove camera keyframe to remove it. Zoom is limited to 1–3× and pan is limited to ±50% of the map. Camera and hero keyframes beyond a shortened scene remain saved but are not played until the duration is increased.
+
+## Captions and draft timing
+
+Add optional **Timed captions** to any scene and set each caption's start and end time in seconds. The player shows captions only while their time range is active; overlapping captions appear together. If no timed captions are added, the scene's narration text appears for the entire scene as before. Narration text remains separate from captions and can still be read by the device voice; device speech is not word-synchronized to caption times.
+
+Map and draft scenes have a seek control in the player. Draft picks and bans appear according to scene time, so seeking or pausing does not skip the sequence. Captions on map scenes also appear as a track in the editor timeline; click a caption bar to jump to its start. Shortening a scene does not delete captions that extend beyond it.

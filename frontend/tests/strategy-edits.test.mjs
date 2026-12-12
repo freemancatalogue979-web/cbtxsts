@@ -127,3 +127,19 @@ test('camera keyframes interpolate, clamp, seek and survive project backup', () 
   const bad = structuredClone(scene); bad.cameraFrames[0].zoom = 4;
   assert.throws(() => edit.readProject(edit.exportProject('Camera', [bad])));
 });
+
+test('timed captions switch deterministically and survive project backups', () => {
+  const scene = edit.newEditScene('map');
+  scene.narration = 'Always shown without captions';
+  assert.equal(edit.captionsAt(scene, 1), scene.narration);
+  scene.captions = [{ id: 'c1', start: 1, end: 3, text: 'Watch the river' }, { id: 'c2', start: 2, end: 4, text: 'Masha rotates' }];
+  assert.equal(edit.captionsAt(scene, .5), '');
+  assert.equal(edit.captionsAt(scene, 1.5), 'Watch the river');
+  assert.equal(edit.captionsAt(scene, 2.5), 'Watch the river\nMasha rotates');
+  assert.equal(edit.captionsAt(scene, 3), 'Masha rotates');
+  assert.equal(edit.readProject(edit.exportProject('Captioned lesson', [scene])).scenes[0].captions[0].text, 'Watch the river');
+  const bad = structuredClone(scene); bad.captions[0].end = 0;
+  assert.throws(() => edit.readProject(edit.exportProject('Bad', [bad])));
+  assert.equal(edit.draftRevealTime(0, 4, 8), .3);
+  assert.ok(edit.draftRevealTime(2, 4, 8) > edit.draftRevealTime(1, 4, 8));
+});

@@ -4,10 +4,11 @@ export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
 export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
+export interface SceneCaption { id: string; start: number; end: number; text: string }
 export interface CameraKeyframe { time: number; x: number; y: number; zoom: number }
 export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
-export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[] }
+export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[] }
 export interface StrategyEditData { kind: "strategy-edit"; chapters: []; scenes: EditScene[] }
 export function newEditScene(type: EditSceneType): EditScene {
   return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
@@ -88,6 +89,7 @@ export function readProject(value: unknown): { title: string; scenes: EditScene[
         }
       }
     }
+    if (item.captions !== undefined && (!Array.isArray(item.captions) || item.captions.length > 30 || item.captions.some((c: unknown) => !obj(c) || !id(c.id) || !num(c.start, 0, 120) || !num(c.end, .1, 120) || (c.start as number) >= (c.end as number) || !text(c.text, 500)))) return fail();
     if (item.cameraFrames !== undefined) {
       if (!Array.isArray(item.cameraFrames) || item.cameraFrames.length > 1200) return fail();
       const times = new Set<number>();
@@ -126,4 +128,13 @@ export function setCameraKeyframe(scene: EditScene, time: number, camera: Pick<C
   const clamp = (n: number, lo: number, hi: number, fallback: number) => Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
   const next = { time: t, x: clamp(camera.x, -50, 50, 0), y: clamp(camera.y, -50, 50, 0), zoom: clamp(camera.zoom, 1, 3, 1) };
   return [...(scene.cameraFrames ?? []).filter((f) => Math.abs(f.time - t) > .001), next].sort((a, b) => a.time - b.time);
+}
+
+/** Timed captions override the untimed narration text when at least one is present. */
+export function captionsAt(scene: EditScene, time: number): string {
+  if (!scene.captions?.length) return scene.narration || "";
+  return scene.captions.filter((c) => c.start <= time && time < c.end).map((c) => c.text).filter(Boolean).join("\n");
+}
+export function draftRevealTime(index: number, count: number, seconds: number): number {
+  return .3 + index * Math.min(.8, Math.max(.1, seconds * .65 / Math.max(count, 1)));
 }
