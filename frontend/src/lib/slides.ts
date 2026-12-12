@@ -47,6 +47,7 @@ export type SlideshowTheme = "cinema" | "clover" | "neon" | "royal" | "ember" | 
 export type Visibility = "team" | "private";
 
 export interface SlideshowSummary {
+  kind?: "slideshow" | "strategy-edit";
   id: number; title: string; description: string; theme: SlideshowTheme;
   scheduled_date: string | null; scheduled_time: string; visibility: Visibility;
   author_id: number | null; author_name: string; can_edit: boolean;

@@ -62,7 +62,7 @@ function Library({ onPlay }: { onPlay: (s: Slideshow) => void }) {
   const [busy, setBusy] = useState<number | null>(null);
   const [filter, setFilter] = useState<"all" | "upcoming" | "mine">("all");
 
-  const load = useCallback(() => api.get<SlideshowSummary[]>("/slideshows").then(setItems).catch(setErr), []);
+  const load = useCallback(() => api.get<SlideshowSummary[]>("/slideshows").then((items) => setItems(items.filter((item) => item.kind !== "strategy-edit"))).catch(setErr), []);
   useEffect(() => { load(); }, [load]);
 
   async function run(s: SlideshowSummary) {

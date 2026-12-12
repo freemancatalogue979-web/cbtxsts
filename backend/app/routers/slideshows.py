@@ -133,6 +133,7 @@ def slideshow_out(row: Slideshow, user: User, authors: dict[int, User] | None = 
         "scheduled_time": row.scheduled_time or "", "visibility": row.visibility,
         "author_id": row.author_id, "author_name": (author.ign or author.name) if author else "",
         "can_edit": _can_edit(row, user),
+        "kind": "strategy-edit" if data.get("kind") == "strategy-edit" else "slideshow",
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         **_summary(data),
