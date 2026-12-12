@@ -33,3 +33,7 @@ Map scenes have a camera track above the hero tracks. Move the playhead, then ch
 Add optional **Timed captions** to any scene and set each caption's start and end time in seconds. The player shows captions only while their time range is active; overlapping captions appear together. If no timed captions are added, the scene's narration text appears for the entire scene as before. Narration text remains separate from captions and can still be read by the device voice; device speech is not word-synchronized to caption times.
 
 Map and draft scenes have a seek control in the player. Draft picks and bans appear according to scene time, so seeking or pausing does not skip the sequence. Captions on map scenes also appear as a track in the editor timeline; click a caption bar to jump to its start. Shortening a scene does not delete captions that extend beyond it.
+
+## Tactical zones
+
+In a map scene, use **Tactical zones** to add a danger, vision or objective circle. Adjust its label and radius in the inspector. With Move heroes selected, drag the centre dot or focus it and use arrow keys to move the zone. Zones and arrows are saved with the scene and move with its camera; zone placement is static within that scene. Duplicate the scene if you want a different zone layout later in the lesson.

@@ -143,3 +143,16 @@ test('timed captions switch deterministically and survive project backups', () =
   assert.equal(edit.draftRevealTime(0, 4, 8), .3);
   assert.ok(edit.draftRevealTime(2, 4, 8) > edit.draftRevealTime(1, 4, 8));
 });
+
+test('tactical zones are portable, bounded and safely independent in copied scenes', () => {
+  const scene = edit.newEditScene('map');
+  scene.zones = [{ id: 'zone1', kind: 'vision', x: 40, y: 45, radius: 10, label: 'River vision' }];
+  const restored = edit.readProject(edit.exportProject('Zone lesson', [scene]));
+  assert.equal(restored.scenes[0].zones[0].kind, 'vision');
+  const duplicate = edit.copyScene(scene); duplicate.zones[0].x = 60;
+  assert.equal(scene.zones[0].x, 40);
+  const bad = structuredClone(scene); bad.zones[0].radius = 500;
+  assert.throws(() => edit.readProject(edit.exportProject('Bad', [bad])));
+  assert.match(page, /Tactical zones/);
+  assert.match(page, /onMoveZone/);
+});

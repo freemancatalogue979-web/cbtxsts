@@ -4,11 +4,12 @@ export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
 export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
+export interface TacticalZone { id: string; kind: "danger" | "vision" | "objective"; x: number; y: number; radius: number; label: string }
 export interface SceneCaption { id: string; start: number; end: number; text: string }
 export interface CameraKeyframe { time: number; x: number; y: number; zoom: number }
 export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
-export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[] }
+export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[]; zones?: TacticalZone[] }
 export interface StrategyEditData { kind: "strategy-edit"; chapters: []; scenes: EditScene[] }
 export function newEditScene(type: EditSceneType): EditScene {
   return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
@@ -89,6 +90,7 @@ export function readProject(value: unknown): { title: string; scenes: EditScene[
         }
       }
     }
+    if (item.zones !== undefined && (!Array.isArray(item.zones) || item.zones.length > 20 || item.zones.some((z: unknown) => !obj(z) || !id(z.id) || !["danger", "vision", "objective"].includes(z.kind as string) || !num(z.x, 0, 100) || !num(z.y, 0, 100) || !num(z.radius, 2, 45) || !text(z.label, 40)))) return fail();
     if (item.captions !== undefined && (!Array.isArray(item.captions) || item.captions.length > 30 || item.captions.some((c: unknown) => !obj(c) || !id(c.id) || !num(c.start, 0, 120) || !num(c.end, .1, 120) || (c.start as number) >= (c.end as number) || !text(c.text, 500)))) return fail();
     if (item.cameraFrames !== undefined) {
       if (!Array.isArray(item.cameraFrames) || item.cameraFrames.length > 1200) return fail();
