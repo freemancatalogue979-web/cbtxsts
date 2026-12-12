@@ -113,3 +113,17 @@ test('recording uses bounded time samples and autosave waits for playback', () =
   assert.match(page, /lastRecorded\.current\.time === t/);
   assert.match(page, /saveError \|\| previewPlay/);
 });
+
+test('camera keyframes interpolate, clamp, seek and survive project backup', () => {
+  const scene = edit.newEditScene('map');
+  scene.cameraFrames = edit.setCameraKeyframe(scene, 4, { x: -30, y: 20, zoom: 2 });
+  assert.deepEqual(edit.cameraAt(scene, 0), { time: 0, x: 0, y: 0, zoom: 1 });
+  assert.deepEqual(edit.cameraAt(scene, 2), { time: 2, x: -15, y: 10, zoom: 1.5 });
+  assert.equal(edit.cameraAt(scene, 7).zoom, 2);
+  scene.cameraFrames = edit.setCameraKeyframe(scene, 4, { x: -100, y: 100, zoom: 10 });
+  assert.deepEqual(scene.cameraFrames[0], { time: 4, x: -50, y: 50, zoom: 3 });
+  const saved = edit.readProject(JSON.parse(JSON.stringify(edit.exportProject('Camera', [scene]))));
+  assert.equal(saved.scenes[0].cameraFrames[0].zoom, 3);
+  const bad = structuredClone(scene); bad.cameraFrames[0].zoom = 4;
+  assert.throws(() => edit.readProject(edit.exportProject('Camera', [bad])));
+});

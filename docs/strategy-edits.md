@@ -23,3 +23,7 @@ Add narration text to a scene for captions. Viewers may turn on their device's b
 ## Backups and copies
 
 Use the duplicate button in the library to make a private copy of an existing team edit. In an open edit, **Export project** downloads a JSON backup of the current editor state, including unsaved changes. In the library, **Import project** validates an exported file and creates a new private copy after confirmation; it never overwrites an existing edit. The import limit is 1 MB. Project JSON files contain your lesson content, so share them only with people you trust.
+
+## Camera motion
+
+Map scenes have a camera track above the hero tracks. Move the playhead, then change Zoom, Horizontal or Vertical to set a camera keyframe at that time. Set another keyframe later in the scene; preview or scrub to see the camera interpolate. Click a diamond to jump to a camera keyframe, and use Remove camera keyframe to remove it. Zoom is limited to 1–3× and pan is limited to ±50% of the map. Camera and hero keyframes beyond a shortened scene remain saved but are not played until the duration is increased.
