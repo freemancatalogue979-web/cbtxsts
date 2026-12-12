@@ -53,6 +53,18 @@ class SlideshowTests(unittest.TestCase):
         with self.factory() as db:
             self.assertEqual(db.query(TrashItem).filter_by(kind="slideshow").count(), 1)
 
+    def test_strategy_keyframes_survive_save_and_copy(self):
+        scene = {"id": "scene1", "type": "map", "tokens": [{"id": "hero1", "hero": "Masha", "x": 20, "y": 30,
+                 "keyframes": [{"time": 2.5, "x": 70, "y": 80}]}],
+                 "arrows": [{"id": "arrow1", "x1": 20, "y1": 30, "x2": 70, "y2": 80, "curve": "up"}]}
+        data = {"kind": "strategy-edit", "chapters": [], "scenes": [scene]}
+        created = self.req("POST", "", payload={"title": "Keyframes", "data": data})[1]
+        self.assertEqual(self.req("GET", f"/{created['id']}", "other")[1]["data"], data)
+        copied = self.req("POST", f"/{created['id']}/duplicate", "other")[1]
+        self.assertEqual(copied["data"], data)
+        self.assertEqual(copied["visibility"], "private")
+        self.assertEqual(self.req("GET", f"/{copied['id']}", "owner")[0], 404)
+
     def test_private_is_author_only_even_for_admin(self):
         show = self.req("POST", "", payload={"title": "My draft deck", "visibility": "private"})[1]
         for who in ("other", "admin"):
