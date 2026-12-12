@@ -1,7 +1,7 @@
 import { uid } from "./slides";
 
 export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
-export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number }
+export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
@@ -24,4 +24,31 @@ export function roadPath(a: RoadNode, b: RoadNode): string {
   if (b.curve === "straight") return `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
   const bend = b.curve === "up" ? -16 : 16;
   return `M ${a.x} ${a.y} Q ${(a.x + b.x) / 2} ${position((a.y + b.y) / 2 + bend)} ${b.x} ${b.y}`;
+}
+
+/** Position keyframes are measured in seconds relative to their own map scene. */
+export interface PositionKeyframe { time: number; x: number; y: number }
+/** The unkeyed token position is always the implicit starting point at zero. */
+export function tokenAt(token: EditToken, seconds: number): EditToken {
+  const time = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const frames = [{ time: 0, x: token.x, y: token.y }, ...(token.keyframes ?? []).filter((f) => Number.isFinite(f.time) && f.time > 0 && Number.isFinite(f.x) && Number.isFinite(f.y))].sort((a, b) => a.time - b.time);
+  let previous = frames[0];
+  for (const frame of frames.slice(1)) {
+    if (time <= frame.time) {
+      const ratio = (time - previous.time) / (frame.time - previous.time);
+      return { ...token, x: position(previous.x + (frame.x - previous.x) * ratio), y: position(previous.y + (frame.y - previous.y) * ratio) };
+    }
+    previous = frame;
+  }
+  return { ...token, x: position(previous.x), y: position(previous.y) };
+}
+/** Upsert a keyframe without modifying the source object. Zero edits the starting position. */
+export function setTokenKeyframe(token: EditToken, seconds: number, x: number, y: number): EditToken {
+  const time = Math.max(0, Math.round(seconds * 10) / 10);
+  if (time === 0) return { ...token, x: position(x), y: position(y) };
+  const keyframes = [...(token.keyframes ?? []).filter((f) => Math.abs(f.time - time) > .001), { time, x: position(x), y: position(y) }].sort((a, b) => a.time - b.time);
+  return { ...token, keyframes };
+}
+export function removeTokenKeyframe(token: EditToken, seconds: number): EditToken {
+  return { ...token, keyframes: (token.keyframes ?? []).filter((f) => Math.abs(f.time - seconds) > .001) };
 }

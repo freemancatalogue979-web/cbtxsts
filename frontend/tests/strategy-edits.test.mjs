@@ -55,3 +55,19 @@ test('draft actions and step assignments persist through duplication and storage
   assert.match(page, /roadPath\(nodes\[i\], n\)/);
   assert.doesNotMatch(page, /slideshowSplash/);
 });
+
+test('position keyframes interpolate, seek and remain immutable', () => {
+  const initial = { id: 'one', hero: 'Masha', label: 'Masha', team: 'ours', x: 10, y: 20 };
+  const animated = edit.setTokenKeyframe(initial, 4, 90, 60);
+  assert.equal(initial.keyframes, undefined);
+  assert.deepEqual([edit.tokenAt(animated, 0).x, edit.tokenAt(animated, 0).y], [10, 20]);
+  assert.deepEqual([edit.tokenAt(animated, 2).x, edit.tokenAt(animated, 2).y], [50, 40]);
+  assert.deepEqual([edit.tokenAt(animated, 12).x, edit.tokenAt(animated, 12).y], [90, 60]);
+  const changed = edit.setTokenKeyframe(animated, 4, 30, 40);
+  assert.equal(changed.keyframes.length, 1);
+  assert.equal(animated.keyframes[0].x, 90);
+  assert.equal(edit.removeTokenKeyframe(changed, 4).keyframes.length, 0);
+  const start = edit.setTokenKeyframe(animated, 0, 15, 25);
+  assert.deepEqual([start.x, start.y], [15, 25]);
+  assert.equal(start.keyframes.length, 1);
+});
