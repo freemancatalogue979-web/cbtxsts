@@ -55,3 +55,7 @@ On a map, select a hero and choose Fade in, Pulse or Spin in from **Animation pr
 ## Device voice preview
 
 During playback, turn **Voice on** and optionally choose a device voice and speed. The available voices depend on the viewer's browser and operating system and may include network-backed voices. The narration field is spoken; timed captions are separate. Pausing and resuming pauses and resumes device speech, but seeking is not word-synchronized, and changing voice or speed restarts the current narration. This preview is not a generated audio file and is not included in a video export.
+
+## Discussion prompts
+
+Add a **Discussion prompt** scene, enter the question or scenario and a suggested answer, then arrange it in the scene list. During presentation, playback pauses on the question so the team can discuss it. Press **Reveal answer** when ready, then Play or Next to continue. The editor has its own reveal preview. This is a presenter-led discussion, not an assessment: answers are part of the project data and the app does not record responses or scores.

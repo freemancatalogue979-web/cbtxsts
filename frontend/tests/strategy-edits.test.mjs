@@ -215,3 +215,14 @@ test('device voice controls expose a selection and pause or resume rather than s
   assert.match(page, /synth\.resume\(\)/);
   assert.match(page, /synth\.cancel\(\)/);
 });
+
+test('discussion scenes keep their question and answer in private project backups', () => {
+  const q = edit.newEditScene('question');
+  q.body = 'Where should we rotate?'; q.answer = 'Cover the river first.';
+  const restored = edit.readProject(edit.exportProject('Discussion', [q]));
+  assert.equal(restored.scenes[0].answer, 'Cover the river first.');
+  const bad = structuredClone(q); bad.answer = 'x'.repeat(2001);
+  assert.throws(() => edit.readProject(edit.exportProject('Bad', [bad])));
+  assert.match(page, /if \(scene\?\.type === "question"\) setRunning\(false\)/);
+  assert.match(page, /Reveal answer/);
+});

@@ -1,6 +1,6 @@
 import { uid } from "./slides";
 
-export type EditSceneType = "roadmap" | "hero" | "map" | "draft" | "text";
+export type EditSceneType = "roadmap" | "hero" | "map" | "draft" | "text" | "question";
 export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[]; styleFrames?: TokenStyleKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
@@ -10,10 +10,10 @@ export interface TokenStyleKeyframe { time: number; scale: number; rotation: num
 export interface CameraKeyframe { time: number; x: number; y: number; zoom: number }
 export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
-export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[]; zones?: TacticalZone[]; body?: string; textEffect?: "rise" | "fade" | "typewriter" }
+export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[]; cameraFrames?: CameraKeyframe[]; captions?: SceneCaption[]; zones?: TacticalZone[]; body?: string; answer?: string; textEffect?: "rise" | "fade" | "typewriter" }
 export interface StrategyEditData { kind: "strategy-edit"; chapters: []; scenes: EditScene[] }
 export function newEditScene(type: EditSceneType): EditScene {
-  return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : type === "text" ? "Key lesson" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
+  return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : type === "text" ? "Key lesson" : type === "question" ? "What would you do?" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
 }
 export function copyScene(scene: EditScene): EditScene { return { ...structuredClone(scene), id: uid() }; }
 export function editData(scenes: EditScene[]): StrategyEditData { return { kind: "strategy-edit", chapters: [], scenes }; }
@@ -75,8 +75,9 @@ export function readProject(value: unknown): { title: string; scenes: EditScene[
   if (!obj(value) || value.format !== "9clover-strategy-edit" || value.version !== 1 || !text(value.title, 160) || !(value.title as string).trim() || !Array.isArray(value.scenes) || value.scenes.length < 1 || value.scenes.length > 80) return fail();
   const sceneIds = new Set<string>();
   for (const item of value.scenes) {
-    if (!obj(item) || !id(item.id) || sceneIds.has(item.id as string) || !["roadmap", "hero", "map", "draft", "text"].includes(item.type as string) || !text(item.title, 160) || !text(item.narration, 1500) || !num(item.seconds, 3, 120) || !text(item.hero, 100) || !text(item.steps, 500) || !num(item.active, 0, 8) || !Array.isArray(item.tokens) || item.tokens.length > 20) return fail();
+    if (!obj(item) || !id(item.id) || sceneIds.has(item.id as string) || !["roadmap", "hero", "map", "draft", "text", "question"].includes(item.type as string) || !text(item.title, 160) || !text(item.narration, 1500) || !num(item.seconds, 3, 120) || !text(item.hero, 100) || !text(item.steps, 500) || !num(item.active, 0, 8) || !Array.isArray(item.tokens) || item.tokens.length > 20) return fail();
     sceneIds.add(item.id as string);
+    if (item.answer !== undefined && !text(item.answer, 2000)) return fail();
     if (item.body !== undefined && !text(item.body, 3000)) return fail();
     if (item.textEffect !== undefined && !["rise", "fade", "typewriter"].includes(item.textEffect as string)) return fail();
     if (item.stepGroup !== undefined && !text(item.stepGroup, 160)) return fail();
