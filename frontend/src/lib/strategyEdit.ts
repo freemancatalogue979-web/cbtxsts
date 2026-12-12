@@ -4,8 +4,9 @@ export type EditSceneType = "roadmap" | "hero" | "map" | "draft";
 export interface EditToken { id: string; hero: string; label: string; team: "ours" | "enemy"; x: number; y: number; keyframes?: PositionKeyframe[] }
 export type RoadCurve = "straight" | "up" | "down";
 export interface RoadNode { x: number; y: number; curve: RoadCurve }
+export interface MapArrow { id: string; x1: number; y1: number; x2: number; y2: number; curve: RoadCurve }
 export interface DraftAction { id: string; hero: string; side: "ours" | "enemy"; action: "pick" | "ban" }
-export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[] }
+export interface EditScene { id: string; type: EditSceneType; title: string; narration: string; seconds: number; hero: string; steps: string; active: number; tokens: EditToken[]; stepGroup?: string; roadNodes?: RoadNode[]; draft?: DraftAction[]; arrows?: MapArrow[] }
 export interface StrategyEditData { kind: "strategy-edit"; chapters: []; scenes: EditScene[] }
 export function newEditScene(type: EditSceneType): EditScene {
   return { id: uid(), type, title: type === "roadmap" ? "Our game plan" : type === "hero" ? "Hero reveal" : type === "draft" ? "The draft" : "The next move", narration: "", seconds: 8, hero: "", steps: "Draft\nFirst two minutes\nObjectives\nTeamfights", active: 0, tokens: [], draft: [] };
@@ -51,4 +52,8 @@ export function setTokenKeyframe(token: EditToken, seconds: number, x: number, y
 }
 export function removeTokenKeyframe(token: EditToken, seconds: number): EditToken {
   return { ...token, keyframes: (token.keyframes ?? []).filter((f) => Math.abs(f.time - seconds) > .001) };
+}
+
+export function arrowPath(arrow: MapArrow): string {
+  return roadPath({ x: arrow.x1, y: arrow.y1, curve: "straight" }, { x: arrow.x2, y: arrow.y2, curve: arrow.curve });
 }

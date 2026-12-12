@@ -1,6 +1,6 @@
 # Making strategy edits
 
-Open **Strategy edits**, create a team or private edit, and add scenes. Save before leaving or sending a link. Team edits are visible to signed-in members; private edits are only visible to their creator. The author and administrators (for team edits) can edit them.
+Open **Strategy edits**, create a team or private edit, and add scenes. Changes save automatically; wait for the Saved indicator before leaving or sending a link. You can also use Save now or retry a failed save. Team edits are visible to signed-in members; private edits are only visible to their creator. The author and administrators (for team edits) can edit them.
 
 ## Plan the roadmap
 
@@ -14,6 +14,8 @@ Add a **Draft sequence** scene. Pick a hero, select our team or enemy and choose
 
 ## Show a play
 
-Add a **Map play** scene, place heroes on the supplied minimap, and drag them to their starting positions. Duplicate the scene and move the same markers to their next positions. When consecutive map scenes play, the markers move between them. You can also focus a marker and use arrow keys for fine placement.
+Add a **Map play** scene, place heroes on the supplied minimap, and drag them to their starting positions. The motion timeline has one track per hero. Select a marker, move the playhead to a later time, then drag the marker to record a position keyframe. Press Play preview or drag the playhead to inspect the motion. You can add or remove keyframes and focus a marker and use arrow keys for fine placement. Animation is linear between positions. Keyframes beyond a shortened scene duration remain saved but don't play until the duration is increased again.
+
+To draw map annotations, select **Draw arrow**, choose straight or curved, then drag across empty map space. Choose **Move heroes** to move markers again; each arrow can be removed in the map tools. Older map scenes without keyframes continue to animate their markers between consecutive map scenes.
 
 Add narration text to a scene for captions. Viewers may turn on their device's built-in speech voice during playback; its availability depends on the browser. Use Play edit to present in full screen. This is an interactive in-app presentation; it does not export video. The scene list, roadmap and draft controls are editable by the author (and administrators for team edits), while other members can view and play team edits.

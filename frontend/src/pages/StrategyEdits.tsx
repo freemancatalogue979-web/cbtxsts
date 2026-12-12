@@ -6,7 +6,7 @@ import { navigate } from "../lib/util";
 import type { Hero, User } from "../lib/types";
 import { type SlideshowSummary, uid } from "../lib/slides";
 import { heroArt, heroOfficial } from "../lib/mlbb";
-import { copyScene, editData, newEditScene, position, roadPath, roadmapNodes, roadmapSteps, tokenAt, setTokenKeyframe, removeTokenKeyframe, type DraftAction, type EditScene, type EditSceneType, type EditToken, type RoadNode } from "../lib/strategyEdit";
+import { copyScene, editData, newEditScene, position, roadPath, arrowPath, roadmapNodes, roadmapSteps, tokenAt, setTokenKeyframe, removeTokenKeyframe, type DraftAction, type EditScene, type EditSceneType, type EditToken, type MapArrow, type RoadCurve, type RoadNode } from "../lib/strategyEdit";
 import { HeroPickerModal } from "../components/HeroPicker";
 import { HeroImg } from "../components/HeroImg";
 import { ErrorNote, Spinner } from "../components/ui";
@@ -35,6 +35,12 @@ function EditLibrary() {
       navigate("edits", created.id);
     } catch (e) { setError(e); setBusy(false); }
   }
+  async function duplicate(item: SlideshowSummary) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try { const copy = await api.post<EditRecord>(`/slideshows/${item.id}/duplicate`); navigate("edits", copy.id); }
+    catch (e) { setError(e); setBusy(false); }
+  }
   async function remove(item: SlideshowSummary) {
     if (!confirm(`Move “${item.title}” to the trash?`)) return;
     try { await api.del(`/slideshows/${item.id}`); await load(); } catch (e) { setError(e); }
@@ -49,7 +55,7 @@ function EditLibrary() {
     </div><p className="text-xs text-faint">Team edits are visible to signed-in members. Private edits are only visible to you.</p></div>
     {error != null && <ErrorNote error={error} />}
     {!items ? <Spinner /> : <><h2 className="font-bold text-lg">Your studio</h2>{!items.length && <p className="text-mute">No edits yet. Create one above to start your first lesson.</p>}
-      <div className="edits-library">{items.map((e) => <article key={e.id} className="edits-card"><button className="text-left min-w-0 flex-1" onClick={() => navigate("edits", e.id)}><span className="edits-kicker">{e.visibility === "private" ? "Private" : "Team edit"}</span><h3 className="font-bold text-lg break-words">{e.title}</h3><p className="text-xs text-mute">{e.author_name || "Team member"} · Open studio</p></button>{e.can_edit && <button className="btn-ghost" aria-label={`Delete ${e.title}`} onClick={() => void remove(e)}><Trash2 size={15} /></button>}</article>)}</div></>}
+      <div className="edits-library">{items.map((e) => <article key={e.id} className="edits-card"><button className="text-left min-w-0 flex-1" onClick={() => navigate("edits", e.id)}><span className="edits-kicker">{e.visibility === "private" ? "Private" : "Team edit"}</span><h3 className="font-bold text-lg break-words">{e.title}</h3><p className="text-xs text-mute">{e.author_name || "Team member"} · Open studio</p></button><button className="btn-ghost" disabled={busy} aria-label={`Duplicate ${e.title}`} title="Make a private copy" onClick={() => void duplicate(e)}><Copy size={15} /></button>{e.can_edit && <button className="btn-ghost" aria-label={`Delete ${e.title}`} onClick={() => void remove(e)}><Trash2 size={15} /></button>}</article>)}</div></>}
   </div>;
 }
 
@@ -62,6 +68,7 @@ function EditEditor({ id }: { id: number }) {
   const [err, setErr] = useState<unknown>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [side, setSide] = useState<"ours" | "enemy">("ours");
   const [tokenHero, setTokenHero] = useState<number | "">("");
@@ -69,6 +76,8 @@ function EditEditor({ id }: { id: number }) {
   const [draftSide, setDraftSide] = useState<"ours" | "enemy">("enemy");
   const [editTime, setEditTime] = useState(0);
   const [previewPlay, setPreviewPlay] = useState(false);
+  const [mapTool, setMapTool] = useState<"move" | "arrow">("move");
+  const [arrowCurve, setArrowCurve] = useState<RoadCurve>("straight");
   const [activeToken, setActiveToken] = useState<string | null>(null);
   const [draftAction, setDraftAction] = useState<"pick" | "ban">("ban");
   useEffect(() => {
@@ -79,6 +88,11 @@ function EditEditor({ id }: { id: number }) {
     api.get<Hero[]>("/heroes").then(setHeroes).catch(() => setHeroes([]));
   }, [id]);
   useEffect(() => { const onUnload = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; window.addEventListener("beforeunload", onUnload); return () => window.removeEventListener("beforeunload", onUnload); }, [dirty]);
+  useEffect(() => {
+    if (!record?.can_edit || !dirty || saving || saveError || !title.trim()) return;
+    const timer = window.setTimeout(() => { void save(); }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [record?.can_edit, dirty, saving, saveError, title, scenes]);
   const scene = scenes[selected];
   useEffect(() => { setEditTime(0); setPreviewPlay(false); setActiveToken(null); }, [selected]);
   useEffect(() => {
@@ -95,9 +109,9 @@ function EditEditor({ id }: { id: number }) {
   function move(dir: number) { const target = selected + dir; if (target < 0 || target >= scenes.length) return; const next = [...scenes]; [next[selected], next[target]] = [next[target], next[selected]]; setScenes(next); setSelected(target); setDirty(true); }
   async function save() {
     if (!record?.can_edit || saving || !title.trim()) return;
-    setSaving(true); setErr(null);
+    setSaving(true); setErr(null); setSaveError(false);
     try { const updated = await api.patch<EditRecord>(`/slideshows/${id}`, { title: title.trim(), data: editData(scenes) }); setRecord(updated); setDirty(false); }
-    catch (e) { setErr(e); } finally { setSaving(false); }
+    catch (e) { setErr(e); setSaveError(true); } finally { setSaving(false); }
   }
   function back() { if (!dirty || confirm("You have unsaved changes. Leave without saving?")) navigate("edits"); }
   if (!record) return <div className="space-y-3"><button className="btn-ghost" onClick={back}><ArrowLeft size={16} /> Back</button>{err != null ? <ErrorNote error={err} /> : <Spinner />}</div>;
@@ -109,17 +123,17 @@ function EditEditor({ id }: { id: number }) {
   return <div className="edits-page space-y-4">
     <div className="flex flex-wrap gap-2 items-center"><button className="btn-ghost" onClick={back}><ArrowLeft size={15} /> Studio</button>
       <input className="input flex-1 min-w-[10rem] font-bold" aria-label="Edit title" maxLength={160} value={title} disabled={!editable || saving} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
-      {editable && <button className="btn-ghost" onClick={() => void save()} disabled={!dirty || saving || !title.trim()}><Save size={15} /> {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>}
+      {editable && <button className="btn-ghost" onClick={() => void save()} disabled={!dirty || saving || !title.trim()}><Save size={15} /> {saving ? "Saving…" : saveError ? "Retry save" : dirty ? "Save now" : "Saved"}</button>}
       <button className="btn-ghost" onClick={() => { if (!navigator.clipboard) { setErr(new Error("Copy the link from your address bar instead.")); return; } void navigator.clipboard.writeText(window.location.href).catch(() => setErr(new Error("Could not copy the link. Copy it from the address bar instead."))); }}><Copy size={15} /> Copy link</button>
       <button className="btn-primary" disabled={!scenes.length} onClick={() => { enterFullscreen(); setPlaying(true); }}><Play size={15} /> Play edit</button>
     </div>
     {err != null && <ErrorNote error={err} />}
-    <p className="text-xs text-mute">{editable ? "Save changes before leaving or sharing." : "View only · the creator controls edits."} Team members can open this edit from Strategy edits.</p>
+    <p className="text-xs text-mute">{editable ? "Changes save automatically. Wait for “Saved” before leaving or sharing." : "View only · the creator controls edits."} Team members can open this edit from Strategy edits.</p>
     <div className="edits-workspace">
       <aside className="card p-3 space-y-2"><h2 className="font-bold">Scenes</h2>{scenes.map((s, i) => <button key={s.id} className={`edit-scene-row ${i === selected ? "edit-scene-row--active" : ""}`} onClick={() => setSelected(i)}><span>{String(i + 1).padStart(2, "0")}</span><span className="min-w-0"><strong className="block truncate">{s.title || kinds.find((k) => k.id === s.type)?.label}</strong><small className="block truncate">{s.stepGroup || kinds.find((k) => k.id === s.type)?.label}</small></span></button>)}
         {editable && <><p className="text-xs text-faint pt-2">Add a scene</p><div className="grid gap-1">{kinds.map((k) => <button key={k.id} className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={() => add(k.id)}><Plus size={13} /> {k.label}</button>)}</div></>}
       </aside>
-      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving && !previewPlay} onTokens={(tokens) => update({ tokens })} onRoadNodes={(roadNodes) => update({ roadNodes })} time={scene.type === "map" ? editTime : undefined} activeToken={activeToken} onSelectToken={setActiveToken} onMoveToken={(id, x, y) => { setActiveToken(id); const t = Math.min(scene.seconds, Math.round(editTime * 10) / 10); update({ tokens: scene.tokens.map((v) => v.id === id ? setTokenKeyframe(v, t, x, y) : v) }); }} /></div>
+      {scene && <main className="min-w-0 space-y-3"><div className="edit-preview"><EditCanvas scene={scene} editable={editable && !saving && !previewPlay} onTokens={(tokens) => update({ tokens })} onRoadNodes={(roadNodes) => update({ roadNodes })} mapTool={mapTool} arrowCurve={arrowCurve} onAddArrow={(arrow) => update({ arrows: [...(scene.arrows ?? []), arrow] })} time={scene.type === "map" ? editTime : undefined} activeToken={activeToken} onSelectToken={setActiveToken} onMoveToken={(id, x, y) => { setActiveToken(id); const t = Math.min(scene.seconds, Math.round(editTime * 10) / 10); update({ tokens: scene.tokens.map((v) => v.id === id ? setTokenKeyframe(v, t, x, y) : v) }); }} /></div>
         {editable && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={saving || selected === 0} onClick={() => move(-1)}>Move up</button><button className="btn-ghost" disabled={saving || selected === scenes.length - 1} onClick={() => move(1)}>Move down</button><button className="btn-ghost" disabled={saving || scenes.length >= 80} onClick={duplicate}><Copy size={14} /> Duplicate scene</button><button className="btn-ghost" disabled={saving || scenes.length <= 1} onClick={() => { if (confirm("Delete this scene?")) { setScenes(scenes.filter((_, i) => i !== selected)); setSelected(Math.max(0, selected - 1)); setDirty(true); } }}><Trash2 size={14} /> Delete scene</button></div>}
         {scene.type === "map" && <div className="studio-timeline">
           <div className="studio-timeline__head"><div><strong>Motion timeline</strong><p>Select a hero, move the playhead, then drag it to set a position keyframe.</p></div><span>{editTime.toFixed(1)}s / {scene.seconds}s</span></div>
@@ -143,7 +157,7 @@ function EditEditor({ id }: { id: number }) {
           {(scene.draft ?? []).map((a, i, list) => <div key={a.id} className="edit-draft-action"><span className="edit-draft-action__number">{i + 1}</span><HeroImg name={a.hero} size={30} /><span className="min-w-0 flex-1 truncate">{a.side === "ours" ? "Our" : "Enemy"} {a.action} · {a.hero}</span><button type="button" disabled={i === 0} aria-label="Move action up" onClick={() => { const next = [...list]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; update({ draft: next }); }}><ArrowUp size={14} /></button><button type="button" disabled={i === list.length - 1} aria-label="Move action down" onClick={() => { const next = [...list]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; update({ draft: next }); }}><ArrowDown size={14} /></button><button type="button" aria-label={`Remove ${a.hero}`} onClick={() => update({ draft: list.filter((x) => x.id !== a.id) })}><X size={14} /></button></div>)}
         </div>}
         {scene.type === "hero" && <div className="edit-label">Choose the hero<HeroPickerModal heroes={heroes} value={heroId} onChange={(v) => update({ hero: heroes.find((h) => h.id === v)?.name ?? "" })} /></div>}
-        {scene.type === "map" && <div className="space-y-2"><div className="edit-label">Add a hero<HeroPickerModal heroes={heroes} value={tokenHero} onChange={setTokenHero} /></div><label className="edit-label">Side<select className="input" value={side} onChange={(e) => setSide(e.target.value === "enemy" ? "enemy" : "ours")}><option value="ours">Our team</option><option value="enemy">Enemy team</option></select></label>
+        {scene.type === "map" && <div className="space-y-2"><div className="edit-map-tools"><p className="font-bold text-xs">Map tools</p><div className="flex gap-2"><button type="button" className={`btn-ghost ${mapTool === "move" ? "edit-tool-active" : ""}`} aria-pressed={mapTool === "move"} onClick={() => setMapTool("move")}>Move heroes</button><button type="button" className={`btn-ghost ${mapTool === "arrow" ? "edit-tool-active" : ""}`} aria-pressed={mapTool === "arrow"} onClick={() => setMapTool("arrow")}>Draw arrow</button></div>{mapTool === "arrow" && <><label className="edit-label">Arrow shape<select className="input" value={arrowCurve} onChange={(e) => setArrowCurve(e.target.value as RoadCurve)}><option value="straight">Straight</option><option value="up">Curve up</option><option value="down">Curve down</option></select></label><p className="text-xs text-mute">Drag on empty map space from start to destination.</p></>}{(scene.arrows ?? []).map((arrow, i) => <div key={arrow.id} className="flex items-center justify-between text-xs"><span>Arrow {i + 1} · {arrow.curve}</span><button type="button" className="btn-ghost" aria-label={`Remove arrow ${i + 1}`} onClick={() => update({ arrows: (scene.arrows ?? []).filter((a) => a.id !== arrow.id) })}><X size={13} /></button></div>)}</div><div className="edit-label">Add a hero<HeroPickerModal heroes={heroes} value={tokenHero} onChange={setTokenHero} /></div><label className="edit-label">Side<select className="input" value={side} onChange={(e) => setSide(e.target.value === "enemy" ? "enemy" : "ours")}><option value="ours">Our team</option><option value="enemy">Enemy team</option></select></label>
           <button className="btn-ghost w-full" disabled={!chosenHero || scene.tokens.length >= 20} onClick={() => { if (chosenHero) { update({ tokens: [...scene.tokens, { id: uid(), hero: chosenHero.name, label: chosenHero.name, team: side, x: 50, y: 50 }] }); setTokenHero(""); } }}><Plus size={14} /> Place hero</button>
           {scene.tokens.map((t) => <div className="flex gap-2 items-center" key={t.id}><HeroImg name={t.hero} size={28} /><input className="input min-w-0 flex-1" maxLength={30} aria-label={`${t.hero} marker label`} value={t.label} onChange={(e) => update({ tokens: scene.tokens.map((v) => v.id === t.id ? { ...v, label: e.target.value } : v) })} /><button className="btn-ghost" aria-label={`Remove ${t.hero}`} onClick={() => update({ tokens: scene.tokens.filter((v) => v.id !== t.id) })}><X size={14} /></button></div>)}
         </div>}
@@ -158,18 +172,21 @@ function RevealArt({ name }: { name: string }) {
   const [index, setIndex] = useState(0);
   return sources[index] ? <img key={name} className="edit-reveal-art" src={sources[index]} alt="" onError={() => setIndex((i) => i + 1)} /> : null;
 }
-function EditCanvas({ scene, editable = false, onTokens, onRoadNodes, paused = false, time, activeToken, onSelectToken, onMoveToken }: { scene: EditScene; editable?: boolean; onTokens?: (tokens: EditToken[]) => void; onRoadNodes?: (nodes: RoadNode[]) => void; paused?: boolean; time?: number; activeToken?: string | null; onSelectToken?: (id: string) => void; onMoveToken?: (id: string, x: number, y: number) => void }) {
+function EditCanvas({ scene, editable = false, onTokens, onRoadNodes, paused = false, time, activeToken, onSelectToken, onMoveToken, mapTool = "move", arrowCurve = "straight", onAddArrow }: { scene: EditScene; editable?: boolean; onTokens?: (tokens: EditToken[]) => void; onRoadNodes?: (nodes: RoadNode[]) => void; paused?: boolean; time?: number; activeToken?: string | null; onSelectToken?: (id: string) => void; onMoveToken?: (id: string, x: number, y: number) => void; mapTool?: "move" | "arrow"; arrowCurve?: RoadCurve; onAddArrow?: (arrow: MapArrow) => void }) {
   const mapRef = useRef<HTMLDivElement>(null);
+  const [drawing, setDrawing] = useState<MapArrow | null>(null);
+  const coords = (e: PointerEvent) => { const r = mapRef.current?.getBoundingClientRect(); return r && r.width && r.height ? { x: position((e.clientX - r.left) / r.width * 100), y: position((e.clientY - r.top) / r.height * 100) } : null; };
   const moveToken = (id: string, x: number, y: number) => { if (onMoveToken) onMoveToken(id, x, y); else onTokens?.(scene.tokens.map((t) => t.id === id ? { ...t, x: position(x), y: position(y) } : t)); };
   const drag = (e: PointerEvent<HTMLButtonElement>, token: EditToken) => {
     if (!editable || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const r = mapRef.current?.getBoundingClientRect();
     if (r && r.width && r.height) moveToken(token.id, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
   };
-  if (scene.type === "map") return <div className="edit-map-stage"><div className="edit-map-title">{scene.title}</div><div className="edit-map" ref={mapRef}>
+  if (scene.type === "map") return <div className="edit-map-stage"><div className="edit-map-title">{scene.title}</div><div className={`edit-map ${editable && mapTool === "arrow" ? "edit-map--draw" : ""}`} ref={mapRef} onPointerDown={(e) => { if (!editable || mapTool !== "arrow" || e.target !== e.currentTarget && !(e.target instanceof HTMLImageElement)) return; const p = coords(e); if (p) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrawing({ id: uid(), x1: p.x, y1: p.y, x2: p.x, y2: p.y, curve: arrowCurve }); } }} onPointerMove={(e) => { if (!drawing || !e.currentTarget.hasPointerCapture(e.pointerId)) return; const p = coords(e); if (p) setDrawing({ ...drawing, x2: p.x, y2: p.y }); }} onPointerUp={(e) => { if (!drawing) return; const p = coords(e); if (p && Math.hypot(p.x - drawing.x1, p.y - drawing.y1) > 2 && (scene.arrows ?? []).length < 30) onAddArrow?.({ ...drawing, x2: p.x, y2: p.y }); setDrawing(null); }} onPointerCancel={() => setDrawing(null)}>
     <img src="/maps/strategy-minimap.png" alt="Strategy minimap" draggable={false} />
+    <svg className="edit-map-arrows" viewBox="0 0 100 100" aria-hidden="true"><defs><marker id={`arrow-${scene.id}`} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L5 2.5 L0 5 Z" fill="#ffd071" /></marker></defs>{[...(scene.arrows ?? []), ...(drawing ? [drawing] : [])].map((a) => <path key={a.id} d={arrowPath(a)} markerEnd={`url(#arrow-${scene.id})`} />)}</svg>
     {scene.tokens.map((original) => { const t = time === undefined ? original : tokenAt(original, time); return <button type="button" key={t.id} className={`edit-marker edit-marker--${t.team} ${editable ? "edit-marker--drag" : ""} ${time !== undefined ? "edit-marker--timed" : ""} ${activeToken === t.id ? "edit-marker--selected" : ""}`} style={{ left: `${position(t.x)}%`, top: `${position(t.y)}%` }} aria-label={`${t.label || t.hero}, ${t.team === "ours" ? "our team" : "enemy"}${editable ? ", drag or use arrow keys to move" : ""}`}
-      onPointerDown={(e) => { if (editable) { onSelectToken?.(t.id); e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); } }} onPointerMove={(e) => drag(e, t)}
+      onPointerDown={(e) => { if (editable && mapTool === "move") { onSelectToken?.(t.id); e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); } }} onPointerMove={(e) => drag(e, t)}
       onKeyDown={(e) => { if (!editable) return; const delta: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; const d = delta[e.key]; if (d) { e.preventDefault(); moveToken(t.id, t.x + d[0], t.y + d[1]); } }}>
       <HeroImg name={t.hero} size={42} /><span>{t.label || t.hero}</span></button>; })}
   </div></div>;

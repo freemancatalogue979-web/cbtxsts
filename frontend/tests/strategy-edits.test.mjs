@@ -71,3 +71,16 @@ test('position keyframes interpolate, seek and remain immutable', () => {
   assert.deepEqual([start.x, start.y], [15, 25]);
   assert.equal(start.keyframes.length, 1);
 });
+
+test('map arrows support straight and curved paths and persist', () => {
+  const a = { id: 'arrow', x1: 10, y1: 30, x2: 80, y2: 50, curve: 'straight' };
+  assert.match(edit.arrowPath(a), / L /);
+  assert.match(edit.arrowPath({ ...a, curve: 'up' }), / Q /);
+  const scene = edit.newEditScene('map');
+  scene.arrows = [a];
+  const copy = edit.copyScene(scene);
+  copy.arrows[0].x1 = 50;
+  assert.equal(scene.arrows[0].x1, 10);
+  assert.match(page, /Draw arrow/);
+  assert.match(page, /onAddArrow/);
+});
